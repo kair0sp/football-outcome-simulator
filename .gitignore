@@ -1,0 +1,14 @@
+# python
+__pycache__/
+*.pyc
+
+# virtual environment
+venv/
+
+# django
+db.sqlite3
+
+# environment variables
+.env
+
+football_sim_app
