@@ -1,43 +1,78 @@
-<<<<<<< Updated upstream
-from django.shortcuts import render
-=======
 from django.shortcuts import render, redirect
 from django.contrib.auth.models import User
 from django.contrib.auth import login, authenticate
 from django.contrib.auth.decorators import login_required
 from .forms import RegisterForm
->>>>>>> Stashed changes
 
 
 def forgot_password_view(request):
     return render(request, "main/forgot_password.html")
 
+
+# to prevent unauthorised users accessing homepage by typing in the url
+@login_required
 def home_view(request):
     return render(request, "main/home.html")
 
+
 def login_view(request):
-    return render(request, "main/login.html")
+    error = None
+
+    # storing email and password
+    if request.method == "POST":
+        email = request.POST.get("email", "").lower().strip()
+        password = request.POST.get("password", "")
+
+        # if the user has not entered either an email or password
+        if not email or not password:
+            error = "Please enter both email and password."
+        else:
+            user = authenticate(request, username=email, password=password)
+
+            # if email or password is invalid
+            if user is None:
+                error = "Invalid email or password."
+            else:
+                login(request, user)
+                return redirect("main:home")   # redirects user to home page upon successful login
+
+    return render(request, "main/login.html", {"error": error})
+
 
 def register_view(request):
-    return render(request, "main/register.html")
+    if request.method == "POST":
+        form = RegisterForm(request.POST)
+        # if user enters valid email and password. uses the credentials that are stored in forms.py to create a new user
+        if form.is_valid():
+            email = form.cleaned_data["email"]
+            password = form.cleaned_data["password1"]
+
+            # creates a user object and stores it in the database
+            user = User.objects.create_user(
+                username=email,
+                email=email,
+                password=password
+            )
+
+            # automatically logs the user in
+            login(request, user)
+
+            return redirect("main:home") # redirects user to home page upon successful registration
+    else:
+        form = RegisterForm()
+
+    return render(request, "main/register.html", {"form": form})
+
 
 @login_required
 def simulate_match_view(request):
     return render(request, "main/simulate_match.html")
 
-<<<<<<< Updated upstream
-def simulate_scenario_view(request):
-    return render(request, "main/simulate_scenario.html")
-
-=======
-
 @login_required
 def simulate_scenario_view(request):
     return render(request, "main/simulate_scenario.html")
 
-
 @login_required
->>>>>>> Stashed changes
 def simulate_season_view(request):
     return render(request, "main/simulate_season.html")
 
