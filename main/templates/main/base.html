@@ -1,48 +1,58 @@
-<body>
 {% load static %}
-<link rel="stylesheet" href="{% static 'main/css/style.css' %}">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}PL Simulator{% endblock %}</title>
 
+  <link rel="stylesheet" href="{% static 'main/css/style.css' %}">
+</head>
+
+<body>
   <header class="navbar">
     <div class="navbar-inner">
       <a href="{% url 'main:home' %}" class="navbar-brand">PL Simulator</a>
 
       <nav class="navbar-center">
         <a href="{% url 'main:home' %}"
-          class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
+           class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
           Home
         </a>
 
         <a href="{% url 'main:simulate_match' %}"
-          class="nav-link {% if request.resolver_match.url_name == 'simulate_match' %}active{% endif %}">
+           class="nav-link {% if request.resolver_match.url_name == 'simulate_match' %}active{% endif %}">
           Sim. Match
         </a>
 
         <a href="{% url 'main:simulate_season' %}"
-          class="nav-link {% if request.resolver_match.url_name == 'simulate_season' %}active{% endif %}">
+           class="nav-link {% if request.resolver_match.url_name == 'simulate_season' %}active{% endif %}">
           Sim. Season
         </a>
 
         <a href="{% url 'main:simulate_scenario' %}"
-          class="nav-link {% if request.resolver_match.url_name == 'simulate_scenario' %}active{% endif %}">
+           class="nav-link {% if request.resolver_match.url_name == 'simulate_scenario' %}active{% endif %}">
           Custom Scenarios
         </a>
       </nav>
-    
-    <div class="navbar-actions">
-      {% if user.is_authenticated %}
-        <a href="{% url 'main:account' %}" class="nav-btn">Account</a>
-      {% else %}
-        {% if request.resolver_match.url_name == 'home' %}
-          <div class="nav-auth">
-            <a href="{% url 'main:login' %}" class="nav-btn-outline">Login</a>
-            <a href="{% url 'main:register' %}" class="nav-btn">Sign up</a>
-          </div>
+
+      <div class="navbar-actions">
+        {% if user.is_authenticated %}
+          <a href="{% url 'main:account' %}" class="nav-btn">Account</a>
+        {% else %}
+          {% if request.resolver_match.url_name == 'home' %}
+            <div class="nav-auth">
+              <a href="{% url 'main:login' %}" class="nav-btn-outline">Login</a>
+              <a href="{% url 'main:register' %}" class="nav-btn">Sign up</a>
+            </div>
           {% endif %}
         {% endif %}
+      </div>
     </div>
   </header>
 
-  <div class="page">
+  <main class="page">
     {% block content %}{% endblock %}
-  </div>
+  </main>
 </body>
+</html>

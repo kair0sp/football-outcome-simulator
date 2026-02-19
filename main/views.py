@@ -9,8 +9,6 @@ def forgot_password_view(request):
     return render(request, "main/forgot_password.html")
 
 
-# to prevent unauthorised users accessing homepage by typing in the url
-@login_required
 def home_view(request):
     return render(request, "main/home.html")
 
@@ -68,9 +66,11 @@ def register_view(request):
 def simulate_match_view(request):
     return render(request, "main/simulate_match.html")
 
+
 @login_required
 def simulate_scenario_view(request):
     return render(request, "main/simulate_scenario.html")
+
 
 @login_required
 def simulate_season_view(request):
