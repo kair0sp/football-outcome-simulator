@@ -1,6 +1,7 @@
 {% load static %}
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -16,36 +17,45 @@
 
       <nav class="navbar-center">
         <a href="{% url 'main:home' %}"
-           class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
+          class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
           Home
         </a>
 
         <a href="{% url 'main:simulate_match' %}"
-           class="nav-link {% if request.resolver_match.url_name == 'simulate_match' %}active{% endif %}">
+          class="nav-link {% if request.resolver_match.url_name == 'simulate_match' %}active{% endif %}">
           Sim. Match
         </a>
 
         <a href="{% url 'main:simulate_season' %}"
-           class="nav-link {% if request.resolver_match.url_name == 'simulate_season' %}active{% endif %}">
+          class="nav-link {% if request.resolver_match.url_name == 'simulate_season' %}active{% endif %}">
           Sim. Season
         </a>
 
         <a href="{% url 'main:simulate_scenario' %}"
-           class="nav-link {% if request.resolver_match.url_name == 'simulate_scenario' %}active{% endif %}">
+          class="nav-link {% if request.resolver_match.url_name == 'simulate_scenario' %}active{% endif %}">
           Custom Scenarios
         </a>
       </nav>
 
       <div class="navbar-actions">
         {% if user.is_authenticated %}
-          <a href="{% url 'main:account' %}" class="nav-btn">Account</a>
+        <div class="account-dropdown">
+          <button class="nav-btn account-btn">Account</button>
+          <div class="dropdown-content">
+            <a href="{% url 'main:profile' %}">Profile</a>
+            <form method="post" action="{% url 'main:logout' %}" class="logout-form">
+              {% csrf_token %}
+              <button type="submit" class="dropdown-link">Sign Out</button>
+            </form>
+          </div>
+        </div>
         {% else %}
-          {% if request.resolver_match.url_name == 'home' %}
-            <div class="nav-auth">
-              <a href="{% url 'main:login' %}" class="nav-btn-outline">Login</a>
-              <a href="{% url 'main:register' %}" class="nav-btn">Sign up</a>
-            </div>
-          {% endif %}
+        {% if request.resolver_match.url_name == 'home' %}
+        <div class="nav-auth">
+          <a href="{% url 'main:login' %}" class="nav-btn-outline">Login</a>
+          <a href="{% url 'main:register' %}" class="nav-btn">Sign up</a>
+        </div>
+        {% endif %}
         {% endif %}
       </div>
     </div>
@@ -54,5 +64,6 @@
   <main class="page">
     {% block content %}{% endblock %}
   </main>
+  <script src="{% static 'main/js/base.js' %}"></script>
 </body>
 </html>

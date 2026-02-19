@@ -253,3 +253,65 @@ h1 {
     display: flex;
     gap: 12px;
 }
+
+/* account dropdown */
+
+.account-dropdown {
+    position: relative;
+    display: inline-block;
+}
+
+.account-btn {
+  cursor: pointer;
+}
+
+.dropdown-content {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 180px;
+  background: var(--navy-2);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  overflow: hidden;
+  z-index: 1000;
+}
+
+.dropdown-content a {
+  display: block;
+  padding: 10px 12px;
+  text-decoration: none;
+  color: var(--white);
+  font-weight: 500;
+}
+
+.dropdown-content a:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.account-dropdown.open .dropdown-content {
+    display: block;
+}
+
+/* logout form */
+
+.logout-form {
+  margin: 0;
+}
+
+.logout-form button {
+  background: none;
+  border: none;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  cursor: pointer;
+  color: var(--white);
+  font-weight: 500;
+  font: inherit;
+}
+
+.logout-form button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
