@@ -53,10 +53,8 @@ def register_view(request):
                 password=password
             )
 
-            # automatically logs the user in
             login(request, user)
-
-            return redirect("main:home") # redirects user to home page upon successful registration
+            return redirect(request.GET.get("next", "main:home"))
     else:
         form = RegisterForm()
 
