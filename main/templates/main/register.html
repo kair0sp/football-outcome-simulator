@@ -3,11 +3,11 @@
 {% block title %}Register{% endblock %}
 
 {% block content %}
-  <main class="page">
     <section class="login-card" aria-label="Register form">
       <h1>Register</h1>
 
-      <form action="#" method="post" class="form">
+      <form method="post" action="{% url 'main:register' %}" class="form">
+        {% csrf_token %}
         <div class="field">
           <label for="email">Email</label>
           <input
@@ -52,5 +52,4 @@
         </p>
       </form>
     </section>
-  </main>
 {% endblock %}
