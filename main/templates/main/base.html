@@ -1,0 +1,67 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}PL Simulator{% endblock %}</title>
+
+  <link rel="stylesheet" href="{% static 'main/css/style.css' %}">
+</head>
+
+<body>
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a href="{% url 'main:home' %}" class="navbar-brand">PL Simulator</a>
+
+      <nav class="navbar-center">
+        <a href="{% url 'main:home' %}"
+          class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
+          Home
+        </a>
+
+        <a href="{% url 'main:simulate_match' %}"
+          class="nav-link {% if request.resolver_match.url_name == 'simulate_match' or request.GET.next and '/simulate-match' in request.GET.next %}active{% endif %}">
+          Sim. Match
+        </a>
+
+        <a href="{% url 'main:simulate_season' %}"
+          class="nav-link {% if request.resolver_match.url_name == 'simulate_season' or request.GET.next and '/simulate-season' in request.GET.next %}active{% endif %}">
+          Sim. Season
+        </a>
+
+        <a href="{% url 'main:simulate_scenario' %}"
+          class="nav-link {% if request.resolver_match.url_name == 'simulate_scenario' or request.GET.next and '/simulate-scenario' in request.GET.next %}active{% endif %}"> 
+          Sim. Scenario
+        </a>
+      </nav>
+
+      <div class="navbar-actions">
+        {% if user.is_authenticated %}
+        <div class="account-dropdown">
+          <button class="nav-btn account-btn">Account</button>
+          <div class="dropdown-content">
+            <a href="{% url 'main:profile' %}">Profile</a>
+            <form method="post" action="{% url 'main:logout' %}" class="logout-form">
+              {% csrf_token %}
+              <button type="submit" class="dropdown-link">Sign Out</button>
+            </form>
+          </div>
+        </div>
+        {% else %}
+        <div class="nav-auth">
+          <a href="{% url 'main:login' %}" class="nav-btn-outline">Login</a>
+          <a href="{% url 'main:register' %}" class="nav-btn">Sign up</a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    {% block content %}{% endblock %}
+  </main>
+  <script src="{% static 'main/js/base.js' %}"></script>
+</body>
+</html>
