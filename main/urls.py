@@ -13,7 +13,6 @@ urlpatterns = [
     path("simulate-match/", views.simulate_match_view, name="simulate_match"),
     path("simulate-scenario/", views.simulate_scenario_view, name="simulate_scenario"),
     path("simulate-season/", views.simulate_season_view, name="simulate_season"),
-    path("account/", views.account_view, name="account"),
     path("profile/", views.profile_view, name="profile"),
     path("logout/", LogoutView.as_view(next_page="main:home"), name="logout"),
 ]
