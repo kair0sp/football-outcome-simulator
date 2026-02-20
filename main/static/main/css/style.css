@@ -186,18 +186,26 @@ h1 {
   font-size: 14px;
   font-weight: 600;
   color: var(--grey-1);
-  transition: opacity 0.15s ease;
+  transition: color 0.15s ease, border-bottom-color 0.15s ease;
+  display: inline-block;
+  padding-bottom: 4px;
+  border-bottom: 2px solid transparent;
 }
 
 .nav-link:hover {
   color: var(--white);
+  border-bottom-color: rgba(255, 255, 255, 0.4);
+
+}
+
+.nav-link:active {
+  color: var(--white);
+  border-bottom-color: var(--white);
 }
 
 .nav-link.active {
   color: var(--white);
-  font-weight: 600;
-  border-bottom: 2px solid var(--white);
-  padding-bottom: 4px;
+  border-bottom-color: var(--white);
 }
 
 .navbar-center {
