@@ -35,6 +35,11 @@
           class="nav-link {% if request.resolver_match.url_name == 'simulate_scenario' or request.GET.next and '/simulate-scenario' in request.GET.next %}active{% endif %}"> 
           Sim. Scenario
         </a>
+
+        <a href="{% url 'main:how_it_works' %}"
+          class="nav-link {% if request.resolver_match.url_name == 'how_it_works' or request.GET.next and '/how_it_works' in request.GET.next %}active{% endif %}"> 
+          How it Works
+        </a>
       </nav>
 
       <div class="navbar-actions">
