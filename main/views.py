@@ -79,3 +79,7 @@ def simulate_season_view(request):
 @login_required
 def profile_view(request):
     return render(request, "main/profile.html")
+
+
+def how_it_works_view(request):
+    return render(request, "main/how_it_works.html")
