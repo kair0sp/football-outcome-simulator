@@ -1,0 +1,31 @@
+<section class="home-features">
+  <div class="home-container">
+    <header class="features-header">
+      <h2 class="features-title">Football’s most advanced simulator</h2>
+      <p class="features-subtitle">Explore our features</p>
+    </header>
+
+    <div class="features-grid">
+      <article class="feature-card">
+        <div class="feature-image" aria-label="Match simulation preview placeholder"></div>
+        <h3 class="feature-name">Simulate a match</h3>
+        <p class="feature-text">Predict outcomes between two teams, compare seasons, and view result probabilities.</p>
+        <a class="btn btn-secondary feature-btn" href="{% url 'main:simulate_match' %}">Simulate match</a>
+      </article>
+
+      <article class="feature-card">
+        <div class="feature-image" aria-label="Season simulation preview placeholder"></div>
+        <h3 class="feature-name">Simulate a season</h3>
+        <p class="feature-text">Run thousands of seasons and see title, top 4, and relegation probabilities.</p>
+        <a class="btn btn-secondary feature-btn" href="{% url 'main:simulate_season' %}">Simulate season</a>
+      </article>
+
+      <article class="feature-card">
+        <div class="feature-image" aria-label="Custom scenarios preview placeholder"></div>
+        <h3 class="feature-name">Custom scenarios</h3>
+        <p class="feature-text">Test what if scenarios like points deductions, rare outcomes, and milestones.</p>
+        <a class="btn btn-secondary feature-btn" href="{% url 'main:simulate_scenario' %}">Custom scenario</a>
+      </article>
+    </div>
+  </div>
+</section>

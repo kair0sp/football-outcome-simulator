@@ -1,0 +1,32 @@
+{% load static %}
+<section class="home-hero">
+  <div class="home-container">
+    <div class="hero-grid">
+
+      <div class="hero-left">
+        <h1 class="hero-title">
+          Predict and simulate Premier League outcomes.
+        </h1>
+
+        <p class="hero-subtitle">
+          Run match, season, and scenario simulations using machine learning driven modelling.
+          Explore probabilities, league position distributions, and what if outcomes.
+        </p>
+
+        <div class="hero-actions">
+            <a href="{% url 'main:simulate_season' %}" class="btn-primary">
+              Start simulating
+            </a>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <img
+          src="{% static 'main/images/home/test_image.png' %}"
+          alt="Premier League simulation interface"
+          class="hero-image"
+        />
+      </div>
+    </div>
+  </div>
+</section>

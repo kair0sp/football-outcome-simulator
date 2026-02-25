@@ -1,9 +1,17 @@
 {% extends "main/base.html" %}
+{% load static %}
 
 {% block title %}Home{% endblock %}
 
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'main/css/home.css' %}">
+{% endblock %}
+
 {% block content %}
-<main class="page">
-  <h1>Home</h1>
-</main>
+  {% include "main/partials/home_hero.html" %}
+  {% include "main/partials/home_body.html" %}
+{% endblock %}
+
+{% block footer %}
+  {% include "main/partials/footer.html" %}
 {% endblock %}

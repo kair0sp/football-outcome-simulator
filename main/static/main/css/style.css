@@ -30,9 +30,11 @@ body {
 .page {
   min-height: calc(100vh - 70px);
   padding: 40px 24px;
+
   display: flex;
-  justify-content: center;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;;
 }
 
 .login-card {
@@ -329,4 +331,84 @@ h1 {
 
 .logout-form button:hover {
   background: rgba(255, 255, 255, 0.08);
+}
+
+/* ================= FOOTER ================= */
+
+.site-footer {
+  width: 100%;
+  background: var(--navy-2);
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  padding: 16px 0;
+}
+
+.site-footer-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.footer-grid {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  column-gap: 30px;
+  justify-content: center;
+  text-align: left;
+}
+
+.footer-title {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--white);
+}
+
+.footer-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.footer-links li {
+  margin: 2px 0;
+}
+
+.footer-link {
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--grey-1);
+  transition: color 0.15s ease, border-bottom-color 0.15s ease;
+  display: inline-block;
+  padding-bottom: 4px;
+  border-bottom: 2px solid transparent;
+}
+
+.footer-link:hover {
+  color: var(--white);
+  border-bottom-color: rgba(255, 255, 255, 0.4);
+}
+
+.footer-link:active {
+  color: var(--white);
+  border-bottom-color: var(--white);
+}
+
+.footer-brand {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--grey-2);
+  text-align: center;
+}
+
+/* footer resposnivness */
+@media (max-width: 700px) {
+  .footer-grid {
+    grid-template-columns: 1fr;
+    justify-content: start;
+  }
+
+  .footer-brand {
+    max-width: 320px;
+  }
 }
