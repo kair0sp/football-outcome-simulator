@@ -35,4 +35,4 @@ class Match(models.Model):
     away_goals = models.IntegerField(null=True, blank=True)
 
     def __str__(self):
-        return f"{self.season.season_name}: {self.home_team} vs {self.away_team} (GW{self.matchweek})"
+        return f"{self.season.season_name}: {self.home_team} vs {self.away_team} (GW{self.match_number})"
