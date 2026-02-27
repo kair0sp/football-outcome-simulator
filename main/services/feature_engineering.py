@@ -77,6 +77,41 @@ def add_rolling_form(df, window=5):
 
     # shifting by 1 so current match isnt taken into consideration in rolling stats
     def team_rolling_stats(group):
+
+        
+        def get_streak(results, streak_type):
+            count = 0
+            for r in reversed(results):
+                if r == streak_type:
+                    count += 1
+                else:
+                    break
+            return count
+        
+        def get_streak_unbeaten(results_list):
+            count = 0
+            for r in reversed(results_list):
+                if r in ('W', 'D'):
+                    count += 1
+                else:
+                    break
+            return count
+
+        group['current_win_streak'] = [
+            get_streak(group['team_result'].iloc[max(0, i-5):i].tolist(), 'W')
+            for i in range(len(group))
+        ]
+
+        group['current_loss_streak'] = [
+            get_streak(group['team_result'].iloc[max(0, i-5):i].tolist(), 'L')
+            for i in range(len(group))
+        ]
+
+        group['current_unbeaten_streak'] = [
+            get_streak_unbeaten(group['team_result'].iloc[max(0, i-5):i].tolist())
+            for i in range(len(group))
+        ]
+
         group = group.copy()
         group['rolling_scored'] = (
             group['goals_scored'].shift(1).rolling(window, min_periods=window).mean()
@@ -133,26 +168,30 @@ def add_rolling_form(df, window=5):
         history['team'] = team_series.values
 
     # merge home team rolling stats
-    home_stats = history[['team', 'match_id', 'rolling_scored', 'rolling_conceded',
-                           'win_rate', 'draw_rate', 'goal_diff', 'goals_deviation', 'conceded_deviation',
-                           'clean_sheet_rate', 'points_per_game']].copy()
+    home_stats = history[['team', 'match_id', 'rolling_scored', 'rolling_conceded', 'win_rate',
+                          'draw_rate', 'goal_diff', 'goals_deviation', 'conceded_deviation',
+                          'clean_sheet_rate', 'points_per_game', 'current_win_streak',
+                          'current_loss_streak', 'current_unbeaten_streak']].copy()
     
-    home_stats.columns = ['home_team', 'match_id', 'home_rolling_scored',
-                          'home_rolling_conceded', 'home_win_rate',
-                          'home_draw_rate', 'home_goal_diff', 'home_goals_deviation', 'home_conceded_deviation',
-                          'home_clean_sheet_rate', 'home_points_per_game']
+    home_stats.columns = ['home_team', 'match_id', 'home_rolling_scored', 'home_rolling_conceded',
+                          'home_win_rate', 'home_draw_rate', 'home_goal_diff', 'home_goals_deviation',
+                          'home_conceded_deviation', 'home_clean_sheet_rate', 'home_points_per_game',
+                          'home_current_win_streak', 'home_current_loss_streak',
+                          'home_current_unbeaten_streak']
 
     df = df.merge(home_stats, on=['match_id', 'home_team'], how='left')
 
     # merge away team rolling stats
-    away_stats = history[['team', 'match_id', 'rolling_scored', 'rolling_conceded',
-                           'win_rate', 'draw_rate', 'goal_diff', 'goals_deviation', 'conceded_deviation',
-                           'clean_sheet_rate', 'points_per_game']].copy()
+    away_stats = history[['team', 'match_id', 'rolling_scored', 'rolling_conceded', 'win_rate',
+                          'draw_rate', 'goal_diff', 'goals_deviation', 'conceded_deviation',
+                          'clean_sheet_rate', 'points_per_game', 'current_win_streak',
+                          'current_loss_streak', 'current_unbeaten_streak']].copy()
     
-    away_stats.columns = ['away_team', 'match_id', 'away_rolling_scored',
-                          'away_rolling_conceded', 'away_win_rate',
-                          'away_draw_rate', 'away_goal_diff', 'away_goals_deviation',
-                          'away_conceded_deviation', 'away_clean_sheet_rate', 'away_points_per_game']
+    away_stats.columns = ['away_team', 'match_id', 'away_rolling_scored', 'away_rolling_conceded',
+                          'away_win_rate', 'away_draw_rate', 'away_goal_diff', 'away_goals_deviation',
+                          'away_conceded_deviation', 'away_clean_sheet_rate', 'away_points_per_game',
+                          'away_current_win_streak', 'away_current_loss_streak',
+                          'away_current_unbeaten_streak']
 
     df = df.merge(away_stats, on=['match_id', 'away_team'], how='left')
 
@@ -344,5 +383,13 @@ def get_feature_columns():
         # season context
         'season_stage',
         'is_newly_promoted_home',
-        'is_newly_promoted_away'
+        'is_newly_promoted_away',
+
+        # momentum
+        'home_current_win_streak',
+        'home_current_loss_streak',
+        'away_current_win_streak',
+        'away_current_loss_streak',
+        'home_current_unbeaten_streak',
+        'away_current_unbeaten_streak'
     ]
