@@ -26,12 +26,17 @@ Please regularly update this file to record your project progress. You should be
 
 ## Weeks 5-6 (9/2 - 22/2)
 
--
+- Implemented navbar.
+- Designed basic skeleton for UI which will later be built upon and polished.
+- Fixed url routing bugs when clicking links.
 
 
 ## Weeks 7-8 (23/2 - 8/3)
 
-- 
+- Added hero, body and footer sections to home page. These will later be refined.
+- Removed the first 2 seasons from my database as they were 42 games long compared to the conventional 38 EPL games.
+- Implemented data services to convert database data into python dataframes.
+- Completed feature engineering. My Model will use these features during training.
 
 
 ## Weeks 9-10 (9/3 - 22/3)
