@@ -30,9 +30,10 @@ class Match(models.Model):
     away_team = models.ForeignKey(Team, related_name='away_team', on_delete=models.CASCADE)
 
     match_number = models.IntegerField()
+    matchweek = models.IntegerField(null=True, blank=True)
 
     home_goals = models.IntegerField(null=True, blank=True)
     away_goals = models.IntegerField(null=True, blank=True)
 
     def __str__(self):
-        return f"{self.season.season_name}: {self.home_team} vs {self.away_team} (GW{self.match_number})"
+        return f"{self.season.season_name}: {self.home_team} vs {self.away_team} (GW{self.matchweek})"

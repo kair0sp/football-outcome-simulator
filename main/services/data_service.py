@@ -15,6 +15,7 @@ def load_match_data(season_name=None):
         'home_team__team_name',
         'away_team__team_name',
         'match_number',
+        'matchweek',
         'home_goals',
         'away_goals',
     )
