@@ -11,6 +11,7 @@ def build_features(df, window=5):
     df = add_home_away_rates(df, window)
     df = add_head_to_head(df, window)
     df = add_season_context(df)
+    df = add_rivalry_flag(df)
     df, le = encode_teams(df)
 
     # drop rows when rolling window cant be filled  properly
@@ -331,6 +332,37 @@ def add_season_context(df):
 
     return df
 
+# flags each match that is a rivalry between 2 teams
+def add_rivalry_flag(df):
+    rivalries = [
+        ('Arsenal', 'Chelsea'),
+        ('Arsenal', 'Man United'),
+        ('Arsenal', 'Tottenham'),
+        ('Aston Villa', 'West Brom'),
+        ('Aston Villa', 'Wolves'),
+        ('Brighton', 'Crystal Palace'),
+        ('Chelsea', 'Tottenham'),
+        ('Everton', 'Liverpool'),
+        ('Leeds', 'Man United'),
+        ('Liverpool', 'Man City'),
+        ('Liverpool', 'Man United'),
+        ('Man City', 'Man United'),
+        ('Newcastle', 'Sunderland'),
+        ('Tottenham', 'West Ham'),
+    ]
+
+    # convert to a set of frozensets for symmetric lookup
+    rivalry_set = set(frozenset(pair) for pair in rivalries)
+
+    df = df.copy()
+
+    df['is_rivalry'] = df.apply(
+        lambda row: 1 if frozenset([row['home_team'], row['away_team']]) in rivalry_set else 0,
+        axis=1
+    )
+
+    return df
+
 
 # using label encoding to convert team names into a format that ml model can read and process
 def encode_teams(df):
@@ -391,5 +423,7 @@ def get_feature_columns():
         'away_current_win_streak',
         'away_current_loss_streak',
         'home_current_unbeaten_streak',
-        'away_current_unbeaten_streak'
+        'away_current_unbeaten_streak',
+
+        'is_rivalry'
     ]
