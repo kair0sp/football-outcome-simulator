@@ -1,7 +1,16 @@
 # to query data from mysql database
 import pandas as pd
 from main.models import Match
+import os
 
+
+ODDS_SEASONS = {
+    '2022/23': 'pl_2022-23_scores.csv',
+    '2023/24': 'pl_2023-24_scores.csv',
+    '2024/25': 'pl_2024-25_scores.csv',
+}
+
+CSV_DIR = os.path.join(os.path.dirname(__file__), '..', '..','pl_scores')
 
 # queries all match data and returns it as a clean dataframe
 def load_match_data(season_name=None):
@@ -112,3 +121,135 @@ def load_season_fixtures(season_name):
     })
 
     return df
+
+
+# loads AvgH, AvgD, AvgA pre match average betting odds from my csv files for 3 validation seasons
+# returns a df with columns: season, home_team, away_team, avg_home_odds, avg_draw_odds, avg_away_odds, implied_prob_home, implied_prob_draw, implied_prob_away
+# implied probabilities are margin-adjusted so probabilities sum to exactly 1.0
+def load_betting_odds(csv_dir=CSV_DIR):
+    frames = []
+
+    for season_name, filename in ODDS_SEASONS.items():
+        filepath = os.path.join(csv_dir, filename)
+
+        if not os.path.exists(filepath):
+            print(f'Warning: CSV file not found for {season_name} at {filepath}. Skipping.')
+            continue
+
+        df = _load_single_season_odds(filepath, season_name)
+
+        if df is not None and not df.empty:
+            frames.append(df)
+
+    if not frames:
+        print('Warning: No betting odds data was loaded. Check CSV file paths.')
+        return pd.DataFrame()
+
+    combined = pd.concat(frames, ignore_index=True)
+    return combined
+
+
+# reads a single season and extracts the avg odds columns
+# handles missing ccolumns and nan values safely
+def _load_single_season_odds(filepath, season_name):
+    try:
+        # encoding='utf-8-sig' handles the BOM character present in these CSVs
+        raw = pd.read_csv(filepath, encoding='utf-8-sig')
+    except Exception as e:
+        print(f'Error reading {filepath}: {e}')
+        return None
+
+    # check that the required columns exist in this file
+    required_cols = ['HomeTeam', 'AwayTeam', 'AvgH', 'AvgD', 'AvgA']
+    missing_cols = [col for col in required_cols if col not in raw.columns]
+
+    if missing_cols:
+        print(f'Warning: {season_name} CSV is missing columns: {missing_cols}. Skipping.')
+        return None
+
+    df = raw[required_cols].copy()
+
+    df = df.rename(columns={
+        'HomeTeam': 'home_team',
+        'AwayTeam': 'away_team',
+        'AvgH': 'avg_home_odds',
+        'AvgD': 'avg_draw_odds',
+        'AvgA': 'avg_away_odds',
+    })
+
+    # tag each row with its season
+    df.insert(0, 'season', season_name)
+
+    # drop rows where any of the three odds columns are missing
+    before = len(df)
+    df = df.dropna(subset=['avg_home_odds', 'avg_draw_odds', 'avg_away_odds'])
+    dropped = before - len(df)
+
+    if dropped > 0:
+        print(f'Info: Dropped {dropped} rows with missing odds from {season_name}.')
+
+    # ensure odds are positive floats - invalid values would break probability conversion
+    df['avg_home_odds'] = pd.to_numeric(df['avg_home_odds'], errors='coerce')
+    df['avg_draw_odds'] = pd.to_numeric(df['avg_draw_odds'], errors='coerce')
+    df['avg_away_odds'] = pd.to_numeric(df['avg_away_odds'], errors='coerce')
+
+    # drop any rows with malformed values
+    df = df.dropna(subset=['avg_home_odds', 'avg_draw_odds', 'avg_away_odds'])
+
+    # guard against zero or negative odds which would cause division errors
+    valid_odds = (
+        (df['avg_home_odds'] > 1.0) &
+        (df['avg_draw_odds'] > 1.0) &
+        (df['avg_away_odds'] > 1.0)
+    )
+    invalid_count = (~valid_odds).sum()
+
+    if invalid_count > 0:
+        print(f'Warning: Dropping {invalid_count} rows with invalid odds values in {season_name}.')
+        df = df[valid_odds]
+
+    df = _convert_odds_to_implied_probs(df)
+
+    df = df.reset_index(drop=True)
+    return df
+
+
+# converts decimal odds to margin adjusted implied probabilities
+def _convert_odds_to_implied_probs(df):
+    raw_home = 1.0 / df['avg_home_odds']
+    raw_draw = 1.0 / df['avg_draw_odds']
+    raw_away = 1.0 / df['avg_away_odds']
+
+    total = raw_home + raw_draw + raw_away
+
+    df['implied_prob_home'] = (raw_home / total).round(6)
+    df['implied_prob_draw'] = (raw_draw / total).round(6)
+    df['implied_prob_away'] = (raw_away / total).round(6)
+
+    return df
+
+
+# merges the odds and my models predicted probabilities on a match by match basis
+# this df can then be fed into rps scoring function
+def validate_odds_against_model(odds_df, model_predictions_df):
+    if odds_df.empty:
+        print('Warning: Odds dataframe is empty. Cannot merge.')
+        return pd.DataFrame()
+
+    if model_predictions_df.empty:
+        print('Warning: Model predictions dataframe is empty. Cannot merge.')
+        return pd.DataFrame()
+
+    merged = pd.merge(
+        odds_df,
+        model_predictions_df,
+        on=['season', 'home_team', 'away_team'],
+        how='inner',
+    )
+
+    unmatched = len(odds_df) - len(merged)
+    if unmatched > 0:
+        print(f'Warning: {unmatched} matches could not be aligned between odds and model predictions.')
+        print('This is likely caused by team name mismatches between CSV and database.')
+
+    return merged
