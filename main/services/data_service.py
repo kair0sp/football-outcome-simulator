@@ -12,6 +12,20 @@ ODDS_SEASONS = {
 
 CSV_DIR = os.path.join(os.path.dirname(__file__), '..', '..','pl_scores')
 
+
+# function to generate a dictionary of all season names and their corresponding csv file
+def _generate_all_seasons_csv():
+    seasons = {}
+    for start_year in range(1995, 2025):
+        end_year = start_year + 1
+        season_name = f'{start_year}/{str(end_year)[2:]}'
+        filename = f'pl_{start_year}-{str(end_year)[2:]}_scores.csv'
+        seasons[season_name] = filename
+    return seasons
+
+ALL_SEASONS_CSV = _generate_all_seasons_csv()
+
+
 # queries all match data and returns it as a clean dataframe
 def load_match_data(season_name=None):
     queryset = Match.objects.select_related(
@@ -27,6 +41,7 @@ def load_match_data(season_name=None):
         'matchweek',
         'home_goals',
         'away_goals',
+        'match_date',
     )
 
     if season_name:
@@ -149,18 +164,30 @@ def load_betting_odds(csv_dir=CSV_DIR):
     return combined
 
 
-# reads a single season and extracts the avg odds columns
-# handles missing ccolumns and nan values safely
-def _load_single_season_odds(filepath, season_name):
+# safely reads a csv file with fallback encoding handling
+def _read_csv_safe(filepath):
     try:
-        # encoding='utf-8-sig' handles the BOM character present in these CSVs
-        raw = pd.read_csv(filepath, encoding='utf-8-sig')
+        return pd.read_csv(filepath, encoding='utf-8-sig', on_bad_lines='skip')
+    except UnicodeDecodeError:
+        try:
+            return pd.read_csv(filepath, encoding='latin-1', on_bad_lines='skip')
+        except Exception as e:
+            print(f'Error reading {filepath}: {e}')
+            return None
     except Exception as e:
         print(f'Error reading {filepath}: {e}')
         return None
 
+
+# reads a single season and extracts the avg odds columns
+# handles missing ccolumns and nan values safely
+def _load_single_season_odds(filepath, season_name):
+    raw = _read_csv_safe(filepath, season_name)
+    if raw is None:
+        return None
+
     # check that the required columns exist in this file
-    required_cols = ['HomeTeam', 'AwayTeam', 'AvgH', 'AvgD', 'AvgA']
+    required_cols = ['Date', 'HomeTeam', 'AwayTeam', 'AvgH', 'AvgD', 'AvgA']
     missing_cols = [col for col in required_cols if col not in raw.columns]
 
     if missing_cols:
@@ -170,12 +197,21 @@ def _load_single_season_odds(filepath, season_name):
     df = raw[required_cols].copy()
 
     df = df.rename(columns={
+        'Date': 'match_date',
         'HomeTeam': 'home_team',
         'AwayTeam': 'away_team',
         'AvgH': 'avg_home_odds',
         'AvgD': 'avg_draw_odds',
         'AvgA': 'avg_away_odds',
     })
+
+    df['match_date'] = pd.to_datetime(df['match_date'], dayfirst=True, errors='coerce')
+
+    # drop any rows where the date failed to parse
+    date_failures = df['match_date'].isna().sum()
+    if date_failures > 0:
+        print(f'Warning: Dropped {date_failures} rows with unparseable dates in {season_name}.')
+        df = df.dropna(subset=['match_date'])
 
     # tag each row with its season
     df.insert(0, 'season', season_name)

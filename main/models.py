@@ -24,6 +24,7 @@ class Team(models.Model):
 # table that stores every match and its respective score
 class Match(models.Model):
     match_id = models.AutoField(primary_key=True)
+    match_date = models.DateField(null=True, blank=True)
     season = models.ForeignKey(Season, on_delete=models.CASCADE)
 
     home_team = models.ForeignKey(Team, related_name='home_team', on_delete=models.CASCADE)
