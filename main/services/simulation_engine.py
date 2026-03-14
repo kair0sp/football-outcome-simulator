@@ -1,0 +1,297 @@
+import numpy as np
+from main.services.statistical_model import scoreline_matrix
+
+
+"""
+MONTE CARLO SIMULATION ENGINE
+"""
+
+
+
+# builds a flat array of 121 scoreline probabilities from a normalised 11x11 matrix,
+# and a matching array of (home_goals, away_goals) index pairs used for sampling
+def _build_sampling_distribution(matrix):
+    probs  = matrix.flatten()
+    coords = [(x, y) for x in range(11) for y in range(11)]
+    return probs, coords
+
+
+# draws a single scoreline from the probability distribution defined by the matrix
+def _sample_scoreline(probs, coords):
+    idx = np.random.choice(len(coords), p=probs)
+    return coords[idx]   # returns (home_goals, away_goals)
+
+
+# merges two separate params dicts for a cross-season match simulation as user may choose to simulate a match
+# between 2 teams from different seasons
+# rho is averaged across both seasons as a middle ground
+def _build_cross_season_params(home_team, away_team, home_params, away_params):
+    return {
+        'attack': {
+            home_team: home_params['attack'][home_team],
+            away_team: away_params['attack'][away_team],
+        },
+        'defence': {
+            home_team: home_params['defence'][home_team],
+            away_team: away_params['defence'][away_team],
+        },
+        'gamma': home_params['gamma'],
+        'rho':   (home_params['rho'] + away_params['rho']) / 2,
+    }
+
+
+
+"""
+MATCH SIMULATION
+"""
+
+# simulates a single fixture between 2 teams n amount of times
+def simulate_match(home_team, away_team, params, n_simulations, away_params=None):
+    if n_simulations < 1:
+        raise ValueError(f'n_simulations must be at least 1, got {n_simulations}.')
+
+    # merges the two params dicts before building the matrix for cross season matches
+    if away_params is not None:
+        merged_params = _build_cross_season_params(home_team, away_team, params, away_params)
+    else:
+        merged_params = params
+
+    # builds the scoreline probability matrix once
+    matrix = scoreline_matrix(home_team, away_team, merged_params)
+    probs, coords = _build_sampling_distribution(matrix)
+
+    home_wins = 0
+    draws     = 0
+    away_wins = 0
+    total_home_goals = 0
+    total_away_goals = 0
+    home_clean_sheets = 0
+    away_clean_sheets = 0
+    goal_matrix = np.zeros((11, 11), dtype=int)
+    scorelines  = []
+
+    for _ in range(n_simulations):
+        hg, ag = _sample_scoreline(probs, coords)
+
+        scorelines.append((hg, ag))
+        goal_matrix[hg][ag] += 1
+        total_home_goals += hg
+        total_away_goals += ag
+
+        if hg > ag:
+            home_wins += 1
+        elif hg == ag:
+            draws += 1
+        else:
+            away_wins += 1
+
+        if ag == 0:
+            home_clean_sheets += 1
+        if hg == 0:
+            away_clean_sheets += 1
+
+    return {
+        'home_team':            home_team,
+        'away_team':            away_team,
+        'n_simulations':        n_simulations,
+        'home_wins':            home_wins,
+        'draws':                draws,
+        'away_wins':            away_wins,
+        'home_win_pct':         round(home_wins / n_simulations * 100, 2),
+        'draw_pct':             round(draws     / n_simulations * 100, 2),
+        'away_win_pct':         round(away_wins / n_simulations * 100, 2),
+        'avg_home_goals':       round(total_home_goals / n_simulations, 3),
+        'avg_away_goals':       round(total_away_goals / n_simulations, 3),
+        'home_clean_sheet_pct': round(home_clean_sheets / n_simulations * 100, 2),
+        'away_clean_sheet_pct': round(away_clean_sheets / n_simulations * 100, 2),
+        'goal_matrix':          goal_matrix,
+        'scorelines':           scorelines,
+    }
+
+
+
+"""
+SEASON SIMULATION
+"""
+
+ECL_INTRODUCTION_YEAR = 2021
+
+# simulates an entire season n amount of times
+def simulate_season(season_fixtures, params, n_simulations, season_start_year, points_deductions=None):
+    if n_simulations < 1:
+        raise ValueError(f'n_simulations must be at least 1, got {n_simulations}.')
+
+    if not season_fixtures:
+        raise ValueError('season_fixtures is empty. Cannot simulate a season with no fixtures.')
+
+    teams = sorted(set(
+        f['home_team'] for f in season_fixtures
+    ) | set(
+        f['away_team'] for f in season_fixtures
+    ))
+
+    n_teams = len(teams)
+
+    # pre computes a scoreline matrix and sampling distribution for each fixture
+    fixture_distributions = {}
+    for fixture in season_fixtures:
+        ht = fixture['home_team']
+        at = fixture['away_team']
+        key = (ht, at)
+        if key not in fixture_distributions:
+            matrix = scoreline_matrix(ht, at, params)
+            probs, coords = _build_sampling_distribution(matrix)
+            fixture_distributions[key] = (probs, coords)
+
+    # outcomes im tracking for each team
+    ecl_eligible    = season_start_year >= ECL_INTRODUCTION_YEAR
+
+    title_count     = {t: 0 for t in teams}
+    ucl_count       = {t: 0 for t in teams}
+    el_count        = {t: 0 for t in teams}
+    ecl_count       = {t: 0 for t in teams}
+    relegated_count = {t: 0 for t in teams}
+    points_distribution = {t: [] for t in teams}
+
+    # running totals for computing average final table
+    total_points = {t: 0 for t in teams}
+    total_gf     = {t: 0 for t in teams}
+    total_ga     = {t: 0 for t in teams}
+    total_wins   = {t: 0 for t in teams}
+    total_draws  = {t: 0 for t in teams}
+    total_losses = {t: 0 for t in teams}
+
+    # store each simulation's final sorted table for returning the last run
+    last_final_table = None
+
+    for _ in range(n_simulations):
+
+        # initialise per-simulation standings
+        pts = {t: 0 for t in teams}
+        gf  = {t: 0 for t in teams}
+        ga  = {t: 0 for t in teams}
+        wins   = {t: 0 for t in teams}
+        draws  = {t: 0 for t in teams}
+        losses = {t: 0 for t in teams}
+
+        # apply points deductions at the start of each simulated season
+        if points_deductions:
+            for team, deduction in points_deductions.items():
+                if team in pts:
+                    pts[team] -= int(deduction)
+
+        # simulate every fixture
+        for fixture in season_fixtures:
+            ht = fixture['home_team']
+            at = fixture['away_team']
+            key = (ht, at)
+            probs, coords = fixture_distributions[key]
+
+            hg, ag = _sample_scoreline(probs, coords)
+
+            gf[ht] += hg
+            ga[ht] += ag
+            gf[at] += ag
+            ga[at] += hg
+
+            if hg > ag:
+                pts[ht] += 3
+                wins[ht]   += 1
+                losses[at] += 1
+            elif hg == ag:
+                pts[ht] += 1
+                pts[at] += 1
+                draws[ht] += 1
+                draws[at] += 1
+            else:
+                pts[at] += 3
+                wins[at]   += 1
+                losses[ht] += 1
+
+        # sort the final table: points desc, then goal difference desc, then goals for desc
+        # this matches the official Premier League tiebreaker ordering
+        sorted_table = sorted(
+            teams,
+            key=lambda t: (pts[t], gf[t] - ga[t], gf[t]),
+            reverse=True
+        )
+
+        # record the final table for this simulation
+        last_final_table = [
+            {
+                'team':           t,
+                'position':       pos + 1,
+                'played':         len([f for f in season_fixtures if f['home_team'] == t or f['away_team'] == t]),
+                'wins':           wins[t],
+                'draws':          draws[t],
+                'losses':         losses[t],
+                'goals_for':      gf[t],
+                'goals_against':  ga[t],
+                'goal_difference': gf[t] - ga[t],
+                'points':         pts[t],
+            }
+            for pos, t in enumerate(sorted_table)
+        ]
+
+        # accumulate position counts
+        for pos, team in enumerate(sorted_table):
+            rank = pos + 1
+            if rank == 1:
+                title_count[team] += 1
+            if rank <= 4:
+                ucl_count[team] += 1
+            elif rank <= 6:
+                el_count[team] += 1
+            elif rank == 7 and ecl_eligible:
+                ecl_count[team] += 1
+            if rank > n_teams - 3:   # bottom 3 are relegated
+                relegated_count[team] += 1
+
+        # accumulate running totals
+        for t in teams:
+            total_points[t] += pts[t]
+            total_gf[t]     += gf[t]
+            total_ga[t]     += ga[t]
+            total_wins[t]   += wins[t]
+            total_draws[t]  += draws[t]
+            total_losses[t] += losses[t]
+            points_distribution[t].append(pts[t])
+
+    # build average table sorted by average points descending
+    avg_table = sorted(
+        [
+            {
+                'team':                t,
+                'avg_points':          round(total_points[t] / n_simulations, 2),
+                'avg_goals_for':       round(total_gf[t]     / n_simulations, 2),
+                'avg_goals_against':   round(total_ga[t]     / n_simulations, 2),
+                'avg_goal_difference': round((total_gf[t] - total_ga[t]) / n_simulations, 2),
+                'avg_wins':            round(total_wins[t]   / n_simulations, 2),
+                'avg_draws':           round(total_draws[t]  / n_simulations, 2),
+                'avg_losses':          round(total_losses[t] / n_simulations, 2),
+            }
+            for t in teams
+        ],
+        key=lambda row: row['avg_points'],
+        reverse=True
+    )
+
+    # build probability dict
+    probabilities = {
+        t: {
+            'title_pct':      round(title_count[t]     / n_simulations * 100, 2),
+            'ucl_pct':        round(ucl_count[t]       / n_simulations * 100, 2),
+            'el_pct':         round(el_count[t]        / n_simulations * 100, 2),
+            'ecl_pct':        round(ecl_count[t]       / n_simulations * 100, 2),
+            'relegated_pct':  round(relegated_count[t] / n_simulations * 100, 2),
+        }
+        for t in teams
+    }
+
+    return {
+        'n_simulations': n_simulations,
+        'final_table':   last_final_table,
+        'avg_table':     avg_table,
+        'probabilities': probabilities,
+        'points_distribution': points_distribution
+    }
