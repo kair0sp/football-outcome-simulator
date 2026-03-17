@@ -117,7 +117,7 @@ SEASON SIMULATION
 ECL_INTRODUCTION_YEAR = 2021
 
 # simulates an entire season n amount of times
-def simulate_season(season_fixtures, params, n_simulations, season_start_year, points_deductions=None):
+def simulate_season(season_fixtures, snapshots, n_simulations, season_start_year, points_deductions=None):
     if n_simulations < 1:
         raise ValueError(f'n_simulations must be at least 1, got {n_simulations}.')
 
@@ -132,14 +132,24 @@ def simulate_season(season_fixtures, params, n_simulations, season_start_year, p
 
     n_teams = len(teams)
 
-    # pre computes a scoreline matrix and sampling distribution for each fixture
+    # pre computes scoreline distributions
+    # model is dynamic so each matchweek has its own parameters so distributions are matchweek specific
     fixture_distributions = {}
+    available_matchweeks = sorted(snapshots.keys())
     for fixture in season_fixtures:
         ht = fixture['home_team']
         at = fixture['away_team']
-        key = (ht, at)
+        mw = fixture['matchweek']
+        key = (mw, ht, at)
         if key not in fixture_distributions:
-            matrix = scoreline_matrix(ht, at, params)
+            # find the most recent snapshot available before current matchweek
+            valid = [m for m in available_matchweeks if m <= mw]
+            if not valid:
+                snapshot_mw = available_matchweeks[0]
+            else:
+                snapshot_mw = valid[-1]
+            snapshot_params = snapshots[snapshot_mw]
+            matrix = scoreline_matrix(ht, at, snapshot_params)
             probs, coords = _build_sampling_distribution(matrix)
             fixture_distributions[key] = (probs, coords)
 
@@ -184,7 +194,8 @@ def simulate_season(season_fixtures, params, n_simulations, season_start_year, p
         for fixture in season_fixtures:
             ht = fixture['home_team']
             at = fixture['away_team']
-            key = (ht, at)
+            mw = fixture['matchweek']
+            key = (mw, ht, at)
             probs, coords = fixture_distributions[key]
 
             hg, ag = _sample_scoreline(probs, coords)

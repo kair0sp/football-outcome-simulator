@@ -71,9 +71,9 @@ def _validate_data(df):
 """
 TIME DECAY WEIGHT CALCULATION
 """
-
+# w(t) = e^-ξt
 # decay rate derived from t = 1095 days (3 years) and w(t) = 0.5 (half life)
-# xi = -ln(0.5) / 1095
+# xi = -ln(w(t)) / t
 xi = 0.0006330 # 4 signigicant figures
 
 # calculates a time deacay weight for every match in the df
@@ -268,7 +268,8 @@ def estimate_parameters(df, teams, initial_params=None):
         params_init,
         args=(df, teams),
         method='L-BFGS-B',
-        bounds=bounds
+        bounds=bounds,
+        options={'ftol': 1e-12, 'gtol': 1e-8, 'maxiter': 100000}
     )
 
     if not result.success:
@@ -292,7 +293,7 @@ def estimate_parameters(df, teams, initial_params=None):
         'defence': {team: beta_opt[i]  for i, team in enumerate(teams)},
         'gamma':   float(gamma_opt),
         'rho':     float(rho_opt),
-        'raw_params': result.x
+        'raw_params': np.concatenate([alpha_opt, beta_opt, [gamma_opt], [rho_opt]])
     }
 
 
@@ -443,26 +444,46 @@ def get_matchweek_boundaries(df, season_name):
 
 DYNAMIC_MODEL_MIN_SEASON = 2003
 
+# reduced from 5 to 2 after testing as a larger window caused parameters to stagnate across matchweeks due to the volume of historial data which overwhelmed new match results
+# 2 seasons provides sufficient data for stable MLE convergence while remaining recent enough to reflect current team quality and league scoring rates
+ROLLING_WINDOW_SEASONS = 2
+
+
 def compute_dynamic_parameters(df, season_name):
     # enforce the season scope guard
     try:
         start_year = int(season_name.split('/')[0])
     except (ValueError, IndexError):
-        raise ValueError(f'season_name must be in the format "YYYY/YY", got: {season_name}')
+        raise ValueError(
+            f'season_name must be in the format "YYYY/YY", got: {season_name}'
+        )
 
     if start_year < DYNAMIC_MODEL_MIN_SEASON:
         raise ValueError(
             f'Dynamic modelling is only supported from 2003/04 onwards. '
             f'Requested season: {season_name}'
         )
+    
+    window_start_year = start_year - ROLLING_WINDOW_SEASONS
+    all_start_years = df['start_year'].unique()
+    valid_years = [y for y in all_start_years if y >= window_start_year and y <= start_year]
+    df_window = df[df['start_year'].isin(valid_years)].copy()
+
+    if df_window.empty:
+        raise ValueError(
+            f'No training data found within the {ROLLING_WINDOW_SEASONS}-season '
+            f'rolling window before {season_name}.'
+        )
 
     print(f'\n=== Computing dynamic parameters for {season_name} ===')
+    print(f'Training window: {min(valid_years)}/{str(min(valid_years)+1)[2:]} '
+          f'to {max(valid_years)}/{str(max(valid_years)+1)[2:]} '
+          f'({len(valid_years)} seasons)')
 
     boundaries = get_matchweek_boundaries(df, season_name)
 
     snapshots = {}
     prev_raw_params = None
-    prev_teams = None
 
     season_teams = sorted(
         set(df[df['season'] == season_name]['home_team'].unique()) |
@@ -472,25 +493,37 @@ def compute_dynamic_parameters(df, season_name):
     for matchweek, prediction_date in boundaries:
         print(f'\n--- Matchweek {matchweek} | Prediction date: {prediction_date.date()} ---')
 
-        # apply time decay to all pre-date data across all seasons
-        weighted_df = calculate_time_decay_weights(df, prediction_date)
-
-        # filter to only matches involving teams in the current season
-        weighted_df = weighted_df[
-            weighted_df['home_team'].isin(season_teams) &
-            weighted_df['away_team'].isin(season_teams)
-        ]
+        weighted_df = calculate_time_decay_weights(df_window, prediction_date)
 
         if weighted_df.empty:
             print(f'Warning: No data available before {prediction_date.date()}. Skipping matchweek {matchweek}.')
             continue
+        
+        # collects every team that appears in the weighted training data for a particular matchweek
+        all_teams = sorted(
+            set(weighted_df['home_team'].unique()) |
+            set(weighted_df['away_team'].unique())
+        )
 
-        if prev_raw_params is not None and prev_teams == season_teams:
-            params = estimate_parameters(weighted_df, season_teams, initial_params=prev_raw_params)
+        n_params_expected = 2 * len(all_teams) + 2 # all alphas, betas and gamma and rho
+
+        if prev_raw_params is None or len(prev_raw_params) != n_params_expected:
+            params = estimate_parameters(weighted_df, all_teams)
         else:
-            if prev_raw_params is not None:
-                print('Warning: Team set changed between matchweeks. Falling back to Maher warm start.')
-            params = estimate_parameters(weighted_df, season_teams)
+            params = estimate_parameters(weighted_df, all_teams, initial_params=prev_raw_params)
+
+        prev_raw_params = params['raw_params']
+        
+        # assign default parameters for any current season teams
+        # missing from the training window (e.g. newly promoted sides)
+        league_avg_alpha = np.mean(list(params['attack'].values()))
+        league_avg_beta  = np.mean(list(params['defence'].values()))
+
+        for team in season_teams:
+            if team not in params['attack']:
+                params['attack'][team]  = league_avg_alpha
+                params['defence'][team] = league_avg_beta
+                print(f'Info: {team} has no history in training window. Assigned league average parameters.')
 
         snapshots[matchweek] = {
             'season':          season_name,
@@ -501,9 +534,6 @@ def compute_dynamic_parameters(df, season_name):
             'gamma':           params['gamma'],
             'rho':             params['rho'],
         }
-
-        prev_raw_params = params['raw_params']
-        prev_teams = season_teams
 
     print(f'\n=== Dynamic parameter computation complete. {len(snapshots)} snapshots generated. ===')
     return snapshots
