@@ -162,6 +162,7 @@ def simulate_season(season_fixtures, snapshots, n_simulations, season_start_year
     ecl_count       = {t: 0 for t in teams}
     relegated_count = {t: 0 for t in teams}
     points_distribution = {t: [] for t in teams}
+    position_counts = {t: {pos: 0 for pos in range(1, n_teams + 1)} for t in teams}
 
     # running totals for computing average final table
     total_points = {t: 0 for t in teams}
@@ -257,6 +258,7 @@ def simulate_season(season_fixtures, snapshots, n_simulations, season_start_year
                 ecl_count[team] += 1
             if rank > n_teams - 3:   # bottom 3 are relegated
                 relegated_count[team] += 1
+            position_counts[team][rank] += 1
 
         # accumulate running totals
         for t in teams:
@@ -304,5 +306,12 @@ def simulate_season(season_fixtures, snapshots, n_simulations, season_start_year
         'final_table':   last_final_table,
         'avg_table':     avg_table,
         'probabilities': probabilities,
-        'points_distribution': points_distribution
+        'points_distribution': points_distribution,
+        'position_matrix': {
+            t: {
+                pos: round(position_counts[t][pos] / n_simulations * 100, 2)
+                for pos in range(1, n_teams + 1)
+            }
+            for t in teams
+        }
     }

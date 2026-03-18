@@ -139,7 +139,6 @@ def load_season_fixtures(season_name):
 
 
 # loads AvgH, AvgD, AvgA pre match average betting odds from my csv files for 3 validation seasons
-# returns a df with columns: season, home_team, away_team, avg_home_odds, avg_draw_odds, avg_away_odds, implied_prob_home, implied_prob_draw, implied_prob_away
 # implied probabilities are margin-adjusted so probabilities sum to exactly 1.0
 def load_betting_odds(csv_dir=CSV_DIR):
     frames = []
@@ -182,7 +181,7 @@ def _read_csv_safe(filepath):
 # reads a single season and extracts the avg odds columns
 # handles missing ccolumns and nan values safely
 def _load_single_season_odds(filepath, season_name):
-    raw = _read_csv_safe(filepath, season_name)
+    raw = _read_csv_safe(filepath)
     if raw is None:
         return None
 
