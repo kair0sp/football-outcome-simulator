@@ -41,7 +41,9 @@ Please regularly update this file to record your project progress. You should be
 
 ## Weeks 9-10 (9/3 - 22/3)
 
--
+- Implemented dynamic statistical model which will be used as part of the prediction model.
+- Produced graphs to analyse and evaluate the validity of this model.
+- Began working on the machine learning model which will be used in conjunction with the statistical model to create one robust prediction model.
 
 
 ## Weeks 11-12 (23/3 - 5/4)
