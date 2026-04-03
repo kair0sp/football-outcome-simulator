@@ -1,5 +1,7 @@
 import numpy as np
 from main.services.statistical_model import scoreline_matrix
+from main.services.calibration import blend_probabilities
+from main.services.ml_models import get_ml_probabilities
 
 
 """
@@ -20,6 +22,40 @@ def _build_sampling_distribution(matrix):
 def _sample_scoreline(probs, coords):
     idx = np.random.choice(len(coords), p=probs)
     return coords[idx]   # returns (home_goals, away_goals)
+
+
+def _calibrate_matrix(matrix, home_team, away_team, match_features, apply_draw_correction=True):
+    # compute raw outcome probabilities from the scoreline matrix
+    raw_home = sum(matrix[x][y] for x in range(11) for y in range(11) if x > y)
+    raw_draw = sum(matrix[x][y] for x in range(11) for y in range(11) if x == y)
+    raw_away = sum(matrix[x][y] for x in range(11) for y in range(11) if x < y)
+
+    poisson_probs = {'home': raw_home, 'draw': raw_draw, 'away': raw_away}
+
+    try:
+        lr_proba, rf_proba = get_ml_probabilities(home_team, away_team, match_features)
+        lr_probs = {'home': lr_proba[0], 'draw': lr_proba[1], 'away': lr_proba[2]}
+        rf_probs = {'home': rf_proba[0], 'draw': rf_proba[1], 'away': rf_proba[2]}
+        calibrated = blend_probabilities(poisson_probs, lr_probs, rf_probs, apply_draw_correction=apply_draw_correction)
+    except Exception:
+        # fall back to raw matrix if calibration fails
+        return matrix
+
+    scaled = np.zeros((11, 11))
+    for x in range(11):
+        for y in range(11):
+            if x > y and raw_home > 0:
+                scaled[x][y] = matrix[x][y] * (calibrated['home'] / raw_home)
+            elif x == y and raw_draw > 0:
+                scaled[x][y] = matrix[x][y] * (calibrated['draw'] / raw_draw)
+            elif x < y and raw_away > 0:
+                scaled[x][y] = matrix[x][y] * (calibrated['away'] / raw_away)
+
+    total = scaled.sum()
+    if total > 0:
+        scaled = scaled / total
+
+    return scaled
 
 
 # merges two separate params dicts for a cross-season match simulation as user may choose to simulate a match
@@ -46,7 +82,7 @@ MATCH SIMULATION
 """
 
 # simulates a single fixture between 2 teams n amount of times
-def simulate_match(home_team, away_team, params, n_simulations, away_params=None):
+def simulate_match(home_team, away_team, params, n_simulations, away_params=None, match_features=None):
     if n_simulations < 1:
         raise ValueError(f'n_simulations must be at least 1, got {n_simulations}.')
 
@@ -58,6 +94,10 @@ def simulate_match(home_team, away_team, params, n_simulations, away_params=None
 
     # builds the scoreline probability matrix once
     matrix = scoreline_matrix(home_team, away_team, merged_params)
+
+    if match_features is not None:
+        matrix = _calibrate_matrix(matrix, home_team, away_team, match_features)
+
     probs, coords = _build_sampling_distribution(matrix)
 
     home_wins = 0
@@ -150,6 +190,7 @@ def simulate_season(season_fixtures, snapshots, n_simulations, season_start_year
                 snapshot_mw = valid[-1]
             snapshot_params = snapshots[snapshot_mw]
             matrix = scoreline_matrix(ht, at, snapshot_params)
+            
             probs, coords = _build_sampling_distribution(matrix)
             fixture_distributions[key] = (probs, coords)
 

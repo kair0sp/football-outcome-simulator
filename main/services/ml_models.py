@@ -128,3 +128,23 @@ def get_ml_probabilities(home_team, away_team, match_features):
     rf_probs = rf_model.predict_proba(x)[0]
 
     return lr_probs, rf_probs
+
+
+# expects a pd.Series with all feature columns already populated including team encodings
+def get_match_probabilities(features):
+    cache = _get_trained_models()
+    lr_model = cache['lr_model']
+    scaler = cache['scaler']
+    rf_model = cache['rf_model']
+
+    feature_cols = get_feature_columns()
+    x = features[feature_cols].values.reshape(1, -1)
+
+    lr_proba = lr_model.predict_proba(scaler.transform(x))[0]
+    rf_proba = rf_model.predict_proba(x)[0]
+
+    # classes_ is [0, 1, 2] where 0=H, 1=D, 2=A per RESULT_ENCODING
+    def to_dict(proba):
+        return {'home': proba[0], 'draw': proba[1], 'away': proba[2]}
+
+    return to_dict(lr_proba), to_dict(rf_proba)

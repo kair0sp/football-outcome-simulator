@@ -121,6 +121,7 @@ def load_season_fixtures(season_name):
         'home_team__team_name',
         'away_team__team_name',
         'match_number',
+        'matchweek',
         'home_goals',
         'away_goals',
     ).order_by('match_number')
