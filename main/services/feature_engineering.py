@@ -427,3 +427,16 @@ def get_feature_columns():
 
         'is_rivalry'
     ]
+
+
+# indexes the already computed feature df by fixture
+def build_fixture_features(df, le):
+    feature_cols = get_feature_columns()
+    df = df.dropna(subset=feature_cols).copy()
+
+    lookup = {}
+    for _, row in df.iterrows():
+        key = (row['home_team'], row['away_team'], int(row['matchweek']))
+        lookup[key] = row[feature_cols].to_dict()
+
+    return lookup
