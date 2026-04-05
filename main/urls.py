@@ -20,5 +20,6 @@ urlpatterns = [
     path("how-it-works/", views.how_it_works_view, name="how_it_works"),
     path("simulate-match/", views.simulate_match_view, name="simulate_match"),
     path("simulate-scenario/", views.simulate_scenario_view, name="simulate_scenario"),
+    path("simulate-scenario/stream/", views.simulate_scenario_stream_view, name="simulate_scenario_stream"),
     path("simulate-season/", views.simulate_season_view, name="simulate_season"),
 ]
