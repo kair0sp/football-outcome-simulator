@@ -47,8 +47,9 @@ Please regularly update this file to record your project progress. You should be
 
 
 ## Weeks 11-12 (23/3 - 5/4)
-
-- 
+- Implemented a correction for the underestimated number of draws in single match simulations.
+- Blended my machine learning model and statistical model together to create a combined ensemble model (only used for the match simulator)
+- Began developing the scenario simulator logic as well as some of the front end intergration for it.
 
 
 ## Weeks 13-14 (6/4 - 19/4)
