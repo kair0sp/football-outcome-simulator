@@ -1,7 +1,8 @@
-# to query data from mysql database
 import pandas as pd
 from main.models import Match
 import os
+from main.services.statistical_model import load_and_prepare_data, compute_dynamic_parameters
+import pickle
 
 
 ODDS_SEASONS = {
@@ -289,3 +290,23 @@ def validate_odds_against_model(odds_df, model_predictions_df):
         print('This is likely caused by team name mismatches between CSV and database.')
 
     return merged
+
+
+SNAPSHOT_CACHE_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'snapshot_cache')
+
+# saves and loads precomputed model parameters to avoid redundant computation
+def load_snapshots(season_name):
+    os.makedirs(SNAPSHOT_CACHE_DIR, exist_ok=True)
+    cache_path = os.path.join(SNAPSHOT_CACHE_DIR, f'{season_name.replace("/", "_")}.pkl')
+
+    if os.path.exists(cache_path):
+        with open(cache_path, 'rb') as f:
+            return pickle.load(f)
+
+    df        = load_and_prepare_data()
+    snapshots = compute_dynamic_parameters(df, season_name)
+
+    with open(cache_path, 'wb') as f:
+        pickle.dump(snapshots, f)
+
+    return snapshots
