@@ -1,8 +1,6 @@
 import pandas as pd
 from main.models import Match
 import os
-from main.services.statistical_model import load_and_prepare_data, compute_dynamic_parameters
-import pickle
 
 
 ODDS_SEASONS = {
@@ -296,6 +294,9 @@ SNAPSHOT_CACHE_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'snapsh
 
 # saves and loads precomputed model parameters to avoid redundant computation
 def load_snapshots(season_name):
+    import pickle
+    from main.services.statistical_model import load_and_prepare_data, compute_dynamic_parameters
+
     os.makedirs(SNAPSHOT_CACHE_DIR, exist_ok=True)
     cache_path = os.path.join(SNAPSHOT_CACHE_DIR, f'{season_name.replace("/", "_")}.pkl')
 
@@ -310,3 +311,16 @@ def load_snapshots(season_name):
         pickle.dump(snapshots, f)
 
     return snapshots
+
+
+# returns sorted list of team names for a given season directly from the database
+def get_season_teams(season_name):
+    home_teams = set(
+        Match.objects.filter(season__season_name=season_name)
+        .values_list('home_team__team_name', flat=True).distinct()
+    )
+    away_teams = set(
+        Match.objects.filter(season__season_name=season_name)
+        .values_list('away_team__team_name', flat=True).distinct()
+    )
+    return sorted(home_teams | away_teams)

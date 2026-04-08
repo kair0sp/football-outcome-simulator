@@ -21,11 +21,18 @@
       </article>
 
       <article class="feature-card">
-        <div class="feature-image" aria-label="Custom scenarios preview placeholder"></div>
-        <h3 class="feature-name">Custom scenarios</h3>
+        <div class="feature-image" aria-label="Probability explorer preview placeholder"></div>
+        <h3 class="feature-name">Probability Explorer</h3>
         <p class="feature-text">Test what if scenarios like points deductions, rare outcomes, and milestones.</p>
-        <a class="btn btn-secondary feature-btn" href="{% url 'main:simulate_scenario' %}">Custom scenario</a>
+        <a class="btn btn-secondary feature-btn" href="{% url 'main:probability_explorer' %}">Explore Probabilities</a>
       </article>
+
+      <article class="feature-card">
+        <div class="feature-image" aria-label="Scenario explorer preview placeholder"></div>
+        <h3 class="feature-name">Scenario Explorer</h3>
+        <p class="feature-text">Find the first simulated season where a condition is met and explore the full results.</p>
+        <a class="btn btn-secondary feature-btn" href="{% url 'main:scenario_explorer' %}">Explore Scenarios</a>
+    </article>
     </div>
   </div>
 </section>

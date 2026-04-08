@@ -24,17 +24,22 @@
 
         <a href="{% url 'main:simulate_match' %}"
           class="nav-link {% if request.resolver_match.url_name == 'simulate_match' or request.GET.next and '/simulate-match' in request.GET.next %}active{% endif %}">
-          Sim. Match
+          Simulate Match
         </a>
 
         <a href="{% url 'main:simulate_season' %}"
           class="nav-link {% if request.resolver_match.url_name == 'simulate_season' or request.GET.next and '/simulate-season' in request.GET.next %}active{% endif %}">
-          Sim. Season
+          Simulate Season
         </a>
 
-        <a href="{% url 'main:simulate_scenario' %}"
-          class="nav-link {% if request.resolver_match.url_name == 'simulate_scenario' or request.GET.next and '/simulate-scenario' in request.GET.next %}active{% endif %}"> 
-          Sim. Scenario
+        <a href="{% url 'main:probability_explorer' %}"
+          class="nav-link {% if request.resolver_match.url_name == 'probability_explorer' or request.GET.next and '/probability-explorer' in request.GET.next %}active{% endif %}"> 
+          Probability Explorer
+        </a>
+
+        <a href="{% url 'main:scenario_explorer' %}"
+          class="nav-link {% if request.resolver_match.url_name == 'scenario_explorer' or request.GET.next and '/scenario-explorer' in request.GET.next %}active{% endif %}"> 
+          Scenario Explorer
         </a>
 
         <a href="{% url 'main:how_it_works' %}"

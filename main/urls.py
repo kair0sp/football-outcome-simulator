@@ -16,10 +16,19 @@ urlpatterns = [
     path("faq/", views.faq_view, name="faq"),
     path("privacy/", views.privacy_view, name="privacy"),
     path("contact/", views.contact_view, name="contact"),
-
     path("how-it-works/", views.how_it_works_view, name="how_it_works"),
+
     path("simulate-match/", views.simulate_match_view, name="simulate_match"),
-    path("simulate-scenario/", views.simulate_scenario_view, name="simulate_scenario"),
-    path("simulate-scenario/stream/", views.simulate_scenario_stream_view, name="simulate_scenario_stream"),
+    path("simulate-match/stream/", views.simulate_match_stream_view, name="simulate_match_stream"),
+
     path("simulate-season/", views.simulate_season_view, name="simulate_season"),
+    path("simulate-season/stream/", views.simulate_season_stream_view, name="simulate_season_stream"),
+
+    path("probability-explorer/", views.probability_explorer_view, name="probability_explorer"),
+    path("probability-explorer/stream/", views.probability_explorer_stream_view, name="probability_explorer_stream"),
+
+    path("scenario-explorer/", views.scenario_explorer_view, name="scenario_explorer"),
+    path("scenario-explorer/stream/", views.scenario_explorer_stream_view, name="scenario_explorer_stream"),
+
+    path("get-season-teams/", views.get_season_teams_view, name="get_season_teams"),
 ]

@@ -3,11 +3,14 @@ from django.shortcuts import render, redirect
 from django.contrib.auth.models import User
 from django.contrib.auth import login, authenticate
 from django.contrib.auth.decorators import login_required
-from django.http import StreamingHttpResponse
+from django.http import StreamingHttpResponse, JsonResponse
 from django.views.decorators.http import require_GET
 from .forms import RegisterForm
-from main.services.scenario_service import stream_scenario
-from main.services.data_service import load_season_fixtures, load_snapshots
+from main.services.data_service import load_season_fixtures, load_snapshots, get_season_teams
+from main.services.scenario_service import stream_scenario, stream_first_occurrence
+
+
+MAX_SIMULATIONS = 1_000_000
 
 
 def home_view(request):
@@ -81,38 +84,49 @@ def simulate_match_view(request):
 
 
 @login_required
-def simulate_scenario_view(request):
-    # seasons range
+@require_GET
+def simulate_match_stream_view(request):
+    def event_stream():
+        pass
+
+    response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
+    response['Cache-Control']     = 'no-cache'
+    response['X-Accel-Buffering'] = 'no'
+    return response
+
+
+@login_required
+def probability_explorer_view(request):
     seasons = [f'{y}/{str(y + 1)[2:]}' for y in range(2024, 2002, -1)]
-    return render(request, "main/simulate_scenario.html", {'seasons': seasons})
+    return render(request, "main/probability_explorer.html", {
+        'seasons': seasons,
+        # the value the user actuall submits into the form
+        'max_simulations': MAX_SIMULATIONS,
+    })
 
 
 @login_required
 @require_GET
-def simulate_scenario_stream_view(request):
+def probability_explorer_stream_view(request):
     def event_stream():
-        # reading the 3 parameters
         try:
             season_name   = request.GET.get('season', '').strip()
             scenario_type = request.GET.get('scenario_type', '').strip()
 
             try:
-                # fallback default value of 1000 if parsing fails or parameter is missing
                 n_simulations = int(request.GET.get('n_simulations', '1000'))
             except ValueError:
                 yield _sse_event('scenario_error', {'message': 'Invalid number of simulations.'})
                 return
 
-            if not (1 <= n_simulations <= 100,000):
-                yield _sse_event('scenario_error', {'message': 'Simulations must be between 1 and 100,000.'})
+            if not (1 <= n_simulations <= MAX_SIMULATIONS):
+                yield _sse_event('scenario_error', {'message': f'Simulations must be between 1 and {MAX_SIMULATIONS:,}.'})
                 return
 
-            # guard againsst empty season string
             if not season_name:
                 yield _sse_event('scenario_error', {'message': 'No season selected.'})
                 return
 
-            # calls the helper that reads scenario specific fields and puts them in a dict
             try:
                 scenario_params = _parse_scenario_params(request.GET, scenario_type)
             except (ValueError, TypeError) as e:
@@ -150,6 +164,119 @@ def simulate_scenario_stream_view(request):
     return response
 
 
+@login_required
+def scenario_explorer_view(request):
+    seasons = [f'{y}/{str(y + 1)[2:]}' for y in range(2024, 2002, -1)]
+    teams = get_season_teams(seasons[0])
+    return render(request, "main/scenario_explorer.html", {
+        'seasons':         seasons,
+        'teams':           teams,
+        'max_simulations': MAX_SIMULATIONS,
+    })
+
+
+@login_required
+@require_GET
+def scenario_explorer_stream_view(request):
+    def event_stream():
+        try:
+            season_name   = request.GET.get('season', '').strip()
+            scenario_type = request.GET.get('scenario_type', '').strip()
+
+            try:
+                max_simulations = int(request.GET.get('max_simulations', '100000'))
+            except ValueError:
+                yield _sse_event('scenario_error', {'message': 'Invalid number of simulations.'})
+                return
+
+            if not (1 <= max_simulations <= MAX_SIMULATIONS):
+                yield _sse_event('scenario_error', {'message': f'Simulations must be between 1 and {MAX_SIMULATIONS:,}.'})
+                return
+
+            if not season_name:
+                yield _sse_event('scenario_error', {'message': 'No season selected.'})
+                return
+
+            try:
+                scenario_params = _parse_first_occurrence_params(request.GET, scenario_type)
+            except (ValueError, TypeError) as e:
+                yield _sse_event('scenario_error', {'message': f'Invalid parameters: {e}'})
+                return
+
+            yield _sse_event('status', {'message': 'Loading model parameters...'})
+
+            snapshots = load_snapshots(season_name)
+
+            fixture_df = load_season_fixtures(season_name)
+            if fixture_df.empty:
+                yield _sse_event('scenario_error', {'message': f'No fixtures found for {season_name}.'})
+                return
+
+            fixtures = fixture_df[['home_team', 'away_team', 'matchweek']].to_dict('records')
+
+            yield _sse_event('status', {'message': 'Searching for scenario...'})
+
+            for attempted, result in stream_first_occurrence(fixtures, snapshots, scenario_type, scenario_params, max_simulations):
+                if result is not None:
+                    # condition was met - send the full result
+                    yield _sse_event('complete', {
+                        'simulations_taken':  attempted,
+                        'final_table':        result['final_table'],
+                        'fixtures':           result['fixtures'],
+                        'matchweek_tables':   result['matchweek_tables'],
+                    })
+                else:
+                    if attempted >= max_simulations:
+                        # cap reached without condition being met
+                        yield _sse_event('not_found', {
+                            'message': f'Condition not met within {max_simulations:,} simulations.'
+                        })
+                    else:
+                        # progress update
+                        yield _sse_event('progress', {
+                            'attempted': attempted,
+                            'total':     max_simulations,
+                        })
+
+        except Exception as e:
+            yield _sse_event('scenario_error', {'message': str(e)})
+
+    response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
+    response['Cache-Control']     = 'no-cache'
+    response['X-Accel-Buffering'] = 'no'
+    return response
+
+
+@login_required
+def simulate_season_view(request):
+    return render(request, "main/simulate_season.html")
+
+
+@login_required
+@require_GET
+def simulate_season_stream_view(request):
+    def event_stream():
+        pass
+
+    response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
+    response['Cache-Control']     = 'no-cache'
+    response['X-Accel-Buffering'] = 'no'
+    return response
+
+
+@login_required
+def get_season_teams_view(request):
+    season_name = request.GET.get('season', '').strip()
+    if not season_name:
+        return JsonResponse({'teams': []})
+    return JsonResponse({'teams': get_season_teams(season_name)})
+
+
+@login_required
+def profile_view(request):
+    return render(request, "main/profile.html")
+
+
 def _sse_event(event_type, data):
     return f'event: {event_type}\ndata: {json.dumps(data)}\n\n'
 
@@ -181,11 +308,47 @@ def _parse_scenario_params(get_params, scenario_type):
     return params
 
 
-@login_required
-def simulate_season_view(request):
-    return render(request, "main/simulate_season.html")
+def _parse_first_occurrence_params(get_params, scenario_type):
+    params = {}
 
+    if scenario_type == 'team_record':
+        params['team']      = get_params.get('team', '').strip()
+        params['record']    = get_params.get('record', 'wins')
+        params['operator']  = get_params.get('operator', 'exact')
+        params['threshold'] = int(get_params.get('threshold', 0))
+        t2 = get_params.get('threshold2', '').strip()
+        params['threshold2'] = int(t2) if t2 else None
 
-@login_required
-def profile_view(request):
-    return render(request, "main/profile.html")
+    elif scenario_type == 'multi_team_record':
+        # teams are sent as a comma separated string from the frontend
+        teams_raw        = get_params.get('teams', '')
+        params['teams']  = [t.strip() for t in teams_raw.split(',') if t.strip()]
+        params['record']    = get_params.get('record', 'wins')
+        params['operator']  = get_params.get('operator', 'exact')
+        params['threshold'] = int(get_params.get('threshold', 0))
+        t2 = get_params.get('threshold2', '').strip()
+        params['threshold2'] = int(t2) if t2 else None
+
+    elif scenario_type == 'relegation':
+        teams_raw       = get_params.get('teams', '')
+        params['teams'] = [t.strip() for t in teams_raw.split(',') if t.strip()]
+
+    elif scenario_type == 'invincible':
+        params['team'] = get_params.get('team', '').strip()
+    
+    elif scenario_type == 'team_points':
+        params['team']      = get_params.get('team', '').strip()
+        params['operator']  = get_params.get('operator', 'exact')
+        params['threshold'] = int(get_params.get('threshold', 0))
+        t2 = get_params.get('threshold2', '').strip()
+        params['threshold2'] = int(t2) if t2 else None
+
+    elif scenario_type == 'team_goals':
+        params['team']      = get_params.get('team', '').strip()
+        params['goal_type'] = get_params.get('goal_type', 'scored')
+        params['operator']  = get_params.get('operator', 'exact')
+        params['threshold'] = int(get_params.get('threshold', 0))
+        t2 = get_params.get('threshold2', '').strip()
+        params['threshold2'] = int(t2) if t2 else None
+
+    return params

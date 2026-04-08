@@ -110,7 +110,7 @@
 
 .features-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 18px;
 }
 
@@ -148,7 +148,7 @@
 
 /* responsivness */
 @media (max-width: 900px) {
-  .hero-grid {
+  .features-grid {
     grid-template-columns: 1fr;
   }
 

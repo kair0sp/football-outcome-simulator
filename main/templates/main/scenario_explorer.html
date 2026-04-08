@@ -1,0 +1,251 @@
+{% extends "main/base.html" %}
+{% load static %}
+
+{% block title %}Scenario Explorer{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'main/css/scenario.css' %}">
+{% endblock %}
+
+{% block content %}
+<div id="explorer-container" class="scenario-container" data-stream-url="{% url 'main:scenario_explorer_stream' %}"
+    data-teams-url="{% url 'main:get_season_teams' %}" data-max-simulations="{{ max_simulations }}">
+
+    <h1>Scenario Explorer</h1>
+    <p class="page-subtitle">
+        Set a condition and find the first simulated season in which it occurs.
+        Explore the full league table and all 380 match results from that season.
+    </p>
+
+    <form id="explorer-form" autocomplete="off">
+
+        <div class="form-row">
+            <div class="form-group">
+                <label class="field-label" for="se-season">Season</label>
+                <select id="se-season" class="form-control">
+                    {% for season in seasons %}
+                    <option value="{{ season }}">{{ season }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="field-label" for="se-max-simulations">Simulation cap (max {{ max_simulations }})</label>
+                <input type="number" id="se-max-simulations" class="form-control" min="1" max="{{ max_simulations }}" value="10000">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="field-label" for="se-scenario-type">Scenario Type</label>
+            <select id="se-scenario-type" class="form-control">
+                <option value="team_record">Team Record</option>
+                <option value="multi_team_record">Multiple Teams Record</option>
+                <option value="relegation">Relegation</option>
+                <option value="invincible">Invincible Season</option>
+                <option value="team_points">Team Points</option>
+                <option value="team_goals">Team Goals</option>
+            </select>
+        </div>
+
+        <!-- team_record fields -->
+        <div id="se-fields-team_record" class="form-group se-scenario-fields">
+            <label class="field-label">Condition</label>
+            <div class="field-inline">
+                <select id="tr-team" class="form-control md">
+                    {% for team in teams %}
+                    <option value="{{ team }}">{{ team }}</option>
+                    {% endfor %}
+                </select>
+                <span class="field-label">gets</span>
+                <select id="tr-operator" class="form-control md">
+                    <option value="exact">exactly</option>
+                    <option value="over">more than</option>
+                    <option value="under">fewer than</option>
+                    <option value="range">between</option>
+                </select>
+                <input type="number" id="tr-threshold" class="form-control sm" min="0" max="38" value="20">
+                <span id="tr-and-label" class="field-label" style="display:none">and</span>
+                <input type="number" id="tr-threshold2" class="form-control sm" min="0" max="38" value="25"
+                    style="display:none">
+                <select id="tr-record" class="form-control md">
+                    <option value="wins">wins</option>
+                    <option value="draws">draws</option>
+                    <option value="losses">losses</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- multi_team_record fields -->
+        <div id="se-fields-multi_team_record" class="form-group se-scenario-fields" style="display:none">
+            <label class="field-label">Select Teams</label>
+            <div id="mtr-checkbox-grid" class="checkbox-grid">
+                {% for team in teams %}
+                <label class="checkbox-item">
+                    <input type="checkbox" class="team-checkbox" value="{{ team }}">
+                    <span>{{ team }}</span>
+                </label>
+                {% endfor %}
+            </div>
+            <label class="field-label" style="margin-top:14px">Condition</label>
+            <div class="field-inline">
+                <span class="field-label">Each selected team gets</span>
+                <select id="mtr-record" class="form-control md">
+                    <option value="wins">wins</option>
+                    <option value="draws">draws</option>
+                    <option value="losses">losses</option>
+                </select>
+                <select id="mtr-operator" class="form-control md">
+                    <option value="exact">exactly</option>
+                    <option value="over">more than</option>
+                    <option value="under">fewer than</option>
+                    <option value="range">between</option>
+                </select>
+                <input type="number" id="mtr-threshold" class="form-control sm" min="0" max="38" value="20">
+                <span id="mtr-and-label" class="field-label" style="display:none">and</span>
+                <input type="number" id="mtr-threshold2" class="form-control sm" min="0" max="38" value="25"
+                    style="display:none">
+            </div>
+        </div>
+
+        <!-- relegation fields -->
+        <div id="se-fields-relegation" class="form-group se-scenario-fields" style="display:none">
+            <label class="field-label">Select 1 to 3 Teams to be Relegated</label>
+            <div id="rel-checkbox-grid" class="checkbox-grid">
+                {% for team in teams %}
+                <label class="checkbox-item">
+                    <input type="checkbox" class="team-checkbox" value="{{ team }}">
+                    <span>{{ team }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- invincible fields -->
+        <div id="se-fields-invincible" class="form-group se-scenario-fields" style="display:none">
+            <label class="field-label">Condition</label>
+            <div class="field-inline">
+                <select id="inv-team" class="form-control md">
+                    {% for team in teams %}
+                    <option value="{{ team }}">{{ team }}</option>
+                    {% endfor %}
+                </select>
+                <span class="field-label">goes invincible (0 losses across 38 matches)</span>
+            </div>
+        </div>
+
+        <!-- team_points fields -->
+        <div id="se-fields-team_points" class="form-group se-scenario-fields" style="display:none">
+            <label class="field-label">Condition</label>
+            <div class="field-inline">
+                <select id="tp-team" class="form-control md">
+                    {% for team in teams %}
+                    <option value="{{ team }}">{{ team }}</option>
+                    {% endfor %}
+                </select>
+                <span class="field-label">gets</span>
+                <select id="tp-operator" class="form-control md">
+                    <option value="exact">exactly</option>
+                    <option value="over">more than</option>
+                    <option value="under">fewer than</option>
+                    <option value="range">between</option>
+                </select>
+                <input type="number" id="tp-threshold" class="form-control sm" min="0" max="114" value="70">
+                <span id="tp-and-label" class="field-label" style="display:none">and</span>
+                <input type="number" id="tp-threshold2" class="form-control sm" min="0" max="114" value="80"
+                    style="display:none">
+                <span class="field-label">points</span>
+            </div>
+        </div>
+
+        <!-- team_goals fields -->
+        <div id="se-fields-team_goals" class="form-group se-scenario-fields" style="display:none">
+            <label class="field-label">Condition</label>
+            <div class="field-inline">
+                <select id="tg-team" class="form-control md">
+                    {% for team in teams %}
+                    <option value="{{ team }}">{{ team }}</option>
+                    {% endfor %}
+                </select>
+                <select id="tg-goal-type" class="form-control md">
+                    <option value="scored">scores</option>
+                    <option value="conceded">concedes</option>
+                </select>
+                <select id="tg-operator" class="form-control md">
+                    <option value="exact">exactly</option>
+                    <option value="over">more than</option>
+                    <option value="under">fewer than</option>
+                    <option value="range">between</option>
+                </select>
+                <input type="number" id="tg-threshold" class="form-control sm" min="0" max="200" value="60">
+                <span id="tg-and-label" class="field-label" style="display:none">and</span>
+                <input type="number" id="tg-threshold2" class="form-control sm" min="0" max="200" value="80"
+                    style="display:none">
+                <span class="field-label">goals</span>
+            </div>
+        </div>
+
+        <button type="submit" id="se-run-btn" class="btn-run">Search</button>
+    </form>
+
+    <div id="se-error-banner" class="error-banner" style="display:none"></div>
+    <div id="se-not-found-banner" class="not-found-banner" style="display:none"></div>
+
+    <div id="se-progress-section" class="progress-section" style="display:none">
+        <p id="se-status-msg" class="progress-status"></p>
+        <p id="se-sim-counter" class="progress-counter"></p>
+        <div class="progress-track">
+            <div id="se-progress-fill" class="progress-fill"></div>
+        </div>
+    </div>
+
+    <div id="se-results-section" class="results-section" style="display:none">
+
+        <!-- matchweek slider -->
+        <div class="result-block">
+            <div class="slider-section">
+                <label class="field-label">Matchweek <span id="se-mw-label">1</span></label>
+                <input type="range" id="se-mw-slider" class="mw-slider" min="1" max="38" value="1">
+            </div>
+        </div>
+
+        <!-- league table -->
+        <div class="result-block">
+            <h2 class="result-block-title">League Table</h2>
+            <table class="league-table">
+                <thead>
+                    <tr>
+                        <th>Pos</th>
+                        <th>Team</th>
+                        <th>MP</th>
+                        <th>W</th>
+                        <th>D</th>
+                        <th>L</th>
+                        <th>GF</th>
+                        <th>GA</th>
+                        <th>GD</th>
+                        <th>Pts</th>
+                    </tr>
+                </thead>
+                <tbody id="se-league-tbody"></tbody>
+            </table>
+        </div>
+
+        <!-- fixtures -->
+        <div class="result-block">
+            <h2 class="result-block-title">Matchweek <span id="se-fixture-mw">38</span></h2>
+            <table class="fixture-table">
+                <tbody id="se-fixture-tbody"></tbody>
+            </table>
+            <div class="pagination">
+                <button id="se-prev-mw" class="pagination-btn" disabled>&#8592;</button>
+                <span class="pagination-label">Matchweek <span id="se-page-label">38</span> of 38</span>
+                <button id="se-next-mw" class="pagination-btn" disabled>&#8594;</button>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block footer %}
+<script src="{% static 'main/js/scenario.js' %}"></script>
+{% endblock %}

@@ -1,3 +1,4 @@
+import numpy as np
 from main.services.statistical_model import scoreline_matrix
 from main.services.simulation_engine import _build_sampling_distribution, _sample_scoreline
 
@@ -8,12 +9,23 @@ STREAK_CHARS = {
     'losing':  'L',
 }
 
-# operations that the user can apply to scenarios
 VALID_OPERATORS = {'exact', 'over', 'under', 'range'}
 
+# valid record types for team_record and multi_team_record scenarios
+VALID_RECORDS = {'wins', 'draws', 'losses'}
 
+# shared coords array mapping flat index 0-120 to (home_goals, away_goals)
+# built once at module level as it is identical for every fixture
+_COORDS_ARRAY = np.array([(x, y) for x in range(11) for y in range(11)], dtype=np.int32)
+
+
+"""
+SHARED HELPERS
+"""
+
+
+# extracts teams and pre-computes per-fixture scoreline distributions
 def _prepare_simulation(season_fixtures, snapshots):
-    # extracts teams and pre computes per fixture scoreline distributions
     teams = sorted(
         set(f['home_team'] for f in season_fixtures) |
         set(f['away_team'] for f in season_fixtures)
@@ -37,7 +49,62 @@ def _prepare_simulation(season_fixtures, snapshots):
     return teams, fixture_distributions
 
 
-# runs n seasons and collects per-team per-simulation raw data
+# evaluates a numeric value against an operator and threshold
+def _check_numeric_condition(value, operator, threshold, threshold2=None):
+    if operator == 'exact':
+        return value == threshold
+    if operator == 'over':
+        return value > threshold
+    if operator == 'under':
+        return value < threshold
+    if operator == 'range':
+        return threshold <= value <= threshold2
+    raise ValueError(f'unknown operator: {operator}')
+
+
+# returns true if the result sequence contains a consecutive run of at least the given length
+def _has_streak(results, streak_char, length):
+    count = 0
+    for r in results:
+        if r == streak_char:
+            count += 1
+            if count >= length:
+                return True
+        else:
+            count = 0
+    return False
+
+
+# builds a sorted league table in the required column order from raw accumulators
+def _build_table_rows(teams, pts, gf, ga, wins, draws, losses):
+    sorted_teams = sorted(
+        teams,
+        key=lambda t: (pts[t], gf[t] - ga[t], gf[t]),
+        reverse=True
+    )
+    return [
+        {
+            'position': pos + 1,
+            'team':     t,
+            'mp':       wins[t] + draws[t] + losses[t],
+            'wins':     wins[t],
+            'draws':    draws[t],
+            'losses':   losses[t],
+            'gf':       gf[t],
+            'ga':       ga[t],
+            'gd':       gf[t] - ga[t],
+            'points':   pts[t],
+        }
+        for pos, t in enumerate(sorted_teams)
+    ]
+
+
+"""
+PROBABILITY EXPLORER
+"""
+
+
+# runs n seasons and collects per-team raw data for the probability explorer
 def _run_batch(teams, season_fixtures, fixture_distributions, n, points_deductions=None):
     raw = {
         t: {
@@ -106,32 +173,7 @@ def _run_batch(teams, season_fixtures, fixture_distributions, n, points_deductio
     return raw
 
 
-def _check_numeric_condition(value, operator, threshold, threshold2=None):
-    if operator == 'exact':
-        return value == threshold
-    if operator == 'over':
-        return value > threshold
-    if operator == 'under':
-        return value < threshold
-    if operator == 'range':
-        return threshold <= value <= threshold2
-    raise ValueError(f'unknown operator: {operator}')
-
-
-# returns true if the result sequence contains a consecutive run of the length the user specificed
-def _has_streak(results, streak_char, length):
-    count = 0
-    for r in results:
-        if r == streak_char:
-            count += 1
-            if count >= length:
-                return True
-        else:
-            count = 0
-    return False
-
-
-# counts the number of times each team meets the scenario condition
+# evaluates the condition against a batch of raw data and adds hits to the running counts
 def _accumulate_counts(counts, batch_raw, teams, scenario_type, scenario_params):
     for t in teams:
         if scenario_type == 'position':
@@ -172,6 +214,7 @@ def _accumulate_counts(counts, batch_raw, teams, scenario_type, scenario_params)
             )
 
 
+# converts running counts into a sorted results table with percentages
 def _build_result_table(teams, counts, completed):
     rows = [
         {
@@ -184,7 +227,7 @@ def _build_result_table(teams, counts, completed):
     return sorted(rows, key=lambda r: r['count'], reverse=True)
 
 
-# raises ValueError with a descriptive message for any invalid parameter combination
+# validates probability explorer scenario parameters before simulation
 def validate_scenario_params(scenario_type, scenario_params):
     if scenario_type == 'position':
         pos_min = scenario_params.get('position_min')
@@ -218,7 +261,7 @@ def validate_scenario_params(scenario_type, scenario_params):
         raise ValueError(f"unknown scenario_type: '{scenario_type}'.")
 
 
-# simulates seasons in batches to improve computational efficiency, yields intermediate results after each batch
+# runs n simulations in batches and yields a live results table after each batch
 def stream_scenario(season_fixtures, snapshots, n_simulations, scenario_type, scenario_params, points_deductions=None):
     validate_scenario_params(scenario_type, scenario_params)
 
@@ -236,7 +279,7 @@ def stream_scenario(season_fixtures, snapshots, n_simulations, scenario_type, sc
         yield completed, partial_table
 
 
-# wrappers so i can easily get a final result table for a given scenario without having to deal with generators in the route handlers
+# convenience wrappers for non streaming use
 def run_position_scenario(season_fixtures, snapshots, n_simulations, position_min, position_max, points_deductions=None):
     scenario_params = {'position_min': position_min, 'position_max': position_max}
     table = []
@@ -267,3 +310,333 @@ def run_streak_scenario(season_fixtures, snapshots, n_simulations, streak_type, 
     for _, table in stream_scenario(season_fixtures, snapshots, n_simulations, 'streak', scenario_params, points_deductions):
         pass
     return table
+
+
+"""
+SCENARIO EXPLORER
+"""
+
+
+# builds ordered fixture list and cumulative probability matrix for vectorised sampling
+# fixtures are sorted by matchweek and the prob matrix rows match that order
+def _prepare_vectorised_fixtures(season_fixtures, snapshots):
+    teams = sorted(
+        set(f['home_team'] for f in season_fixtures) |
+        set(f['away_team'] for f in season_fixtures)
+    )
+
+    available_matchweeks = sorted(snapshots.keys())
+    ordered_fixtures     = sorted(season_fixtures, key=lambda f: f['matchweek'])
+    n_fixtures           = len(ordered_fixtures)
+
+    # build (n_fixtures, 121) cumulative probability matrix
+    # each row is the cumsum of the flat scoreline distribution for that fixture
+    prob_matrix = np.zeros((n_fixtures, 121))
+    for i, fixture in enumerate(ordered_fixtures):
+        ht  = fixture['home_team']
+        at  = fixture['away_team']
+        mw  = fixture['matchweek']
+        valid       = [m for m in available_matchweeks if m <= mw]
+        snapshot_mw = valid[-1] if valid else available_matchweeks[0]
+        matrix      = scoreline_matrix(ht, at, snapshots[snapshot_mw])
+        prob_matrix[i] = matrix.flatten()
+
+    # cumsum computed once upfront so per-simulation sampling is a single numpy operation
+    cum_prob_matrix = np.cumsum(prob_matrix, axis=1)
+    # guard against floating point drift so the last column is exactly 1.0
+    cum_prob_matrix[:, -1] = 1.0
+
+    # precompute total games per team for early termination checks
+    games_per_team = {t: 0 for t in teams}
+    for f in ordered_fixtures:
+        games_per_team[f['home_team']] += 1
+        games_per_team[f['away_team']] += 1
+
+    matchweeks = sorted(set(f['matchweek'] for f in ordered_fixtures))
+
+    return teams, ordered_fixtures, cum_prob_matrix, matchweeks, games_per_team
+
+
+# returns true if the record condition is still achievable given current count and remaining games
+# used to detect impossibility mid-season to exit the simulation early and make simulations more efficient
+def _can_still_meet_record_condition(current, remaining, operator, threshold, threshold2=None):
+    if operator == 'exact':
+        # impossible if already exceeded threshold, or cant reach it even if the team wins every remaining game
+        return current <= threshold and current + remaining >= threshold
+    if operator == 'over':
+        # impossible if cant exceed threshold even winning every remaining game
+        return current + remaining > threshold
+    if operator == 'under':
+        # impossible once current count has already reached or exceeded threshold
+        return current < threshold
+    if operator == 'range':
+        # impossible if already exceeded upper bound, or cant reach lower bound
+        return current <= threshold2 and current + remaining >= threshold
+    return True
+
+
+# returns true if the condition the user specified is satisfied for a completed simulation
+def _check_first_occurrence_condition(scenario_type, scenario_params, final_table, wins, draws, losses, n_teams, pts=None, gf=None, ga=None):
+    record_map = {'wins': wins, 'draws': draws, 'losses': losses}
+
+    if scenario_type == 'team_record':
+        team = scenario_params['team']
+        data = record_map[scenario_params['record']]
+        return _check_numeric_condition(
+            data[team],
+            scenario_params['operator'],
+            scenario_params['threshold'],
+            scenario_params.get('threshold2')
+        )
+
+    elif scenario_type == 'multi_team_record':
+        data = record_map[scenario_params['record']]
+        return all(
+            _check_numeric_condition(
+                data[t],
+                scenario_params['operator'],
+                scenario_params['threshold'],
+                scenario_params.get('threshold2')
+            )
+            for t in scenario_params['teams']
+        )
+
+    elif scenario_type == 'relegation':
+        relegated = {row['team'] for row in final_table if row['position'] > n_teams - 3}
+        return all(t in relegated for t in scenario_params['teams'])
+
+    elif scenario_type == 'invincible':
+        return losses[scenario_params['team']] == 0
+    
+    elif scenario_type == 'team_points':
+        return _check_numeric_condition(
+            pts[scenario_params['team']],
+            scenario_params['operator'],
+            scenario_params['threshold'],
+            scenario_params.get('threshold2')
+    )
+
+    elif scenario_type == 'team_goals':
+        data = gf if scenario_params['goal_type'] == 'scored' else ga
+        return _check_numeric_condition(
+            data[scenario_params['team']],
+            scenario_params['operator'],
+            scenario_params['threshold'],
+                scenario_params.get('threshold2')
+    )
+
+    return False
+
+
+# validates scenario explorer condition parameters before simulation
+def validate_first_occurrence_params(scenario_type, scenario_params):
+    if scenario_type == 'team_record':
+        if not scenario_params.get('team'):
+            raise ValueError('team is required.')
+        if scenario_params.get('record') not in VALID_RECORDS:
+            raise ValueError(f"record must be one of {VALID_RECORDS}.")
+        if scenario_params.get('operator') not in VALID_OPERATORS:
+            raise ValueError(f"operator must be one of {VALID_OPERATORS}.")
+        if scenario_params.get('operator') == 'range' and scenario_params.get('threshold2') is None:
+            raise ValueError("threshold2 is required when operator is 'range'.")
+
+    elif scenario_type == 'multi_team_record':
+        teams = scenario_params.get('teams', [])
+        if not teams:
+            raise ValueError('at least one team must be selected.')
+        if scenario_params.get('record') not in VALID_RECORDS:
+            raise ValueError(f"record must be one of {VALID_RECORDS}.")
+        if scenario_params.get('operator') not in VALID_OPERATORS:
+            raise ValueError(f"operator must be one of {VALID_OPERATORS}.")
+        if scenario_params.get('operator') == 'range' and scenario_params.get('threshold2') is None:
+            raise ValueError("threshold2 is required when operator is 'range'.")
+
+    elif scenario_type == 'relegation':
+        teams = scenario_params.get('teams', [])
+        if not (1 <= len(teams) <= 3):
+            raise ValueError('between 1 and 3 teams must be selected for relegation.')
+
+    elif scenario_type == 'invincible':
+        if not scenario_params.get('team'):
+            raise ValueError('team is required.')
+    
+    elif scenario_type == 'team_points':
+        if not scenario_params.get('team'):
+            raise ValueError('team is required.')
+        if scenario_params.get('operator') not in VALID_OPERATORS:
+            raise ValueError(f"operator must be one of {VALID_OPERATORS}.")
+        if scenario_params.get('operator') == 'range' and scenario_params.get('threshold2') is None:
+            raise ValueError("threshold2 is required when operator is 'range'.")
+
+    elif scenario_type == 'team_goals':
+        if not scenario_params.get('team'):
+            raise ValueError('team is required.')
+        if scenario_params.get('goal_type') not in ('scored', 'conceded'):
+            raise ValueError("goal_type must be 'scored' or 'conceded'.")
+        if scenario_params.get('operator') not in VALID_OPERATORS:
+            raise ValueError(f"operator must be one of {VALID_OPERATORS}.")
+        if scenario_params.get('operator') == 'range' and scenario_params.get('threshold2') is None:
+            raise ValueError("threshold2 is required when operator is 'range'.")
+
+    else:
+        raise ValueError(f"unknown scenario_type: '{scenario_type}'.")
+
+
+# runs simulations one at a time and yields the first season where the condition is met
+def stream_first_occurrence(season_fixtures, snapshots, scenario_type, scenario_params, max_simulations=100_000, points_deductions=None):
+    validate_first_occurrence_params(scenario_type, scenario_params)
+
+    teams, ordered_fixtures, cum_prob_matrix, matchweeks, games_per_team = \
+        _prepare_vectorised_fixtures(season_fixtures, snapshots)
+
+    n_teams    = len(teams)
+    n_fixtures = len(ordered_fixtures)
+
+    # group ordered fixture indices by matchweek for snapshot building
+    mw_fixture_indices = {}
+    for i, f in enumerate(ordered_fixtures):
+        mw = f['matchweek']
+        if mw not in mw_fixture_indices:
+            mw_fixture_indices[mw] = []
+        mw_fixture_indices[mw].append(i)
+
+    # extract early termination parameters once outside the loop
+    early_term_type = None
+    if scenario_type == 'invincible':
+        early_term_type  = 'invincible'
+        inv_team         = scenario_params['team']
+    elif scenario_type in ('team_record', 'multi_team_record', 'team_points', 'team_goals'):
+        early_term_type  = 'record'
+        record_operator   = scenario_params['operator']
+        record_threshold  = scenario_params['threshold']
+        record_threshold2 = scenario_params.get('threshold2')
+
+        if scenario_type == 'team_points':
+            record_key   = 'points'
+            record_teams = [scenario_params['team']]
+        elif scenario_type == 'team_goals':
+            record_key   = scenario_params['goal_type']
+            record_teams = [scenario_params['team']]
+        else:
+            record_key   = scenario_params['record']
+            record_teams = (
+                [scenario_params['team']] if scenario_type == 'team_record'
+                else scenario_params['teams']
+            )
+
+    progress_interval = max(1, max_simulations // 100)
+
+    for attempt in range(1, max_simulations + 1):
+
+        # samples all 380 scorelines in one vectorised numpy call
+        u       = np.random.random(n_fixtures)
+        indices = (cum_prob_matrix >= u[:, np.newaxis]).argmax(axis=1)
+        home_goals_all = _COORDS_ARRAY[indices, 0]
+        away_goals_all = _COORDS_ARRAY[indices, 1]
+
+        # initialise per season accumulators
+        pts    = {t: 0 for t in teams}
+        gf     = {t: 0 for t in teams}
+        ga     = {t: 0 for t in teams}
+        wins   = {t: 0 for t in teams}
+        draws  = {t: 0 for t in teams}
+        losses = {t: 0 for t in teams}
+
+        if points_deductions:
+            for team, deduction in points_deductions.items():
+                if team in pts:
+                    pts[team] -= int(deduction)
+
+        games_played     = {t: 0 for t in teams}
+        all_fixtures_out = []
+        matchweek_tables = {}
+        abandoned        = False
+
+        for mw in matchweeks:
+            for i in mw_fixture_indices[mw]:
+                ht = ordered_fixtures[i]['home_team']
+                at = ordered_fixtures[i]['away_team']
+                hg = int(home_goals_all[i])
+                ag = int(away_goals_all[i])
+
+                gf[ht] += hg
+                ga[ht] += ag
+                gf[at] += ag
+                ga[at] += hg
+                games_played[ht] += 1
+                games_played[at] += 1
+
+                if hg > ag:
+                    pts[ht] += 3
+                    wins[ht]   += 1
+                    losses[at] += 1
+                elif hg == ag:
+                    pts[ht] += 1
+                    pts[at] += 1
+                    draws[ht] += 1
+                    draws[at] += 1
+                else:
+                    pts[at] += 3
+                    wins[at]   += 1
+                    losses[ht] += 1
+
+                all_fixtures_out.append({
+                    'matchweek':  mw,
+                    'home_team':  ht,
+                    'away_team':  at,
+                    'home_goals': hg,
+                    'away_goals': ag,
+                })
+
+                # abandons simulation as soon as target team loses a match for invincible scenario
+                if early_term_type == 'invincible' and (
+                    (ht == inv_team and hg < ag) or (at == inv_team and ag < hg)
+                ):
+                    abandoned = True
+                    break
+
+                #  checks if record condition is still achievable
+                if early_term_type == 'record':
+                    record_map = {'wins': wins, 'draws': draws, 'losses': losses, 'points': pts, 'scored': gf, 'conceded': ga}
+                    data = record_map[record_key]
+                    for t in record_teams:
+                        remaining = games_per_team[t] - games_played[t]
+                        # points and goals can accumulate faster than 1 per game so scaled accordingly
+                        if record_key == 'points':
+                            effective_remaining = remaining * 3
+                        elif record_key in ('scored', 'conceded'):
+                            effective_remaining = remaining * 10
+                        else:
+                            effective_remaining = remaining
+                        if not _can_still_meet_record_condition(
+                            data[t], effective_remaining, record_operator, record_threshold, record_threshold2
+                        ):
+                            abandoned = True
+                            break
+                    if abandoned:
+                        break
+                            
+            # snapshot the cumulative table after every matchweek completes
+            matchweek_tables[mw] = _build_table_rows(teams, pts, gf, ga, wins, draws, losses)
+
+        if abandoned:
+            if attempt % progress_interval == 0:
+                yield attempt, None
+            continue
+
+        final_table = matchweek_tables[matchweeks[-1]]
+
+        if _check_first_occurrence_condition(scenario_type, scenario_params, final_table, wins, draws, losses, n_teams, pts=pts, gf=gf, ga=ga):
+            yield attempt, {
+                'simulations_taken': attempt,
+                'final_table':       final_table,
+                'fixtures':          all_fixtures_out,
+                'matchweek_tables':  matchweek_tables,
+            }
+            return
+
+        if attempt % progress_interval == 0:
+            yield attempt, None
+
+    # condition was never met within the cap
+    yield max_simulations, None
