@@ -18,11 +18,11 @@ urlpatterns = [
     path("contact/", views.contact_view, name="contact"),
     path("how-it-works/", views.how_it_works_view, name="how_it_works"),
 
-    path("simulate-match/", views.simulate_match_view, name="simulate_match"),
-    path("simulate-match/stream/", views.simulate_match_stream_view, name="simulate_match_stream"),
+    path("simulate-match/", views.match_simulation_view, name="match_simulation"),
+    path("simulate-match/stream/", views.match_simulation_stream_view, name="match_simulation_stream"),
 
-    path("simulate-season/", views.simulate_season_view, name="simulate_season"),
-    path("simulate-season/stream/", views.simulate_season_stream_view, name="simulate_season_stream"),
+    path('season-simulation/',         views.season_simulation,        name='season_simulation'),
+    path('season-simulation/stream/',  views.season_simulation_stream, name='season_simulation_stream'),
 
     path("probability-explorer/", views.probability_explorer_view, name="probability_explorer"),
     path("probability-explorer/stream/", views.probability_explorer_stream_view, name="probability_explorer_stream"),

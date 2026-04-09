@@ -7,7 +7,7 @@ from django.http import StreamingHttpResponse, JsonResponse
 from django.views.decorators.http import require_GET
 from .forms import RegisterForm
 from main.services.data_service import load_season_fixtures, load_snapshots, get_season_teams
-from main.services.scenario_service import stream_scenario, stream_first_occurrence
+from main.services.scenario_service import stream_scenario, stream_first_occurrence, stream_season_simulation
 
 
 MAX_SIMULATIONS = 1_000_000
@@ -79,13 +79,13 @@ def register_view(request):
 
 
 @login_required
-def simulate_match_view(request):
-    return render(request, "main/simulate_match.html")
+def match_simulation_view(request):
+    return render(request, "main/match_simulation.html")
 
 
 @login_required
 @require_GET
-def simulate_match_stream_view(request):
+def match_simulation_stream_view(request):
     def event_stream():
         pass
 
@@ -248,18 +248,61 @@ def scenario_explorer_stream_view(request):
 
 
 @login_required
-def simulate_season_view(request):
-    return render(request, "main/simulate_season.html")
+def season_simulation(request):
+    seasons = [f'{y}/{str(y + 1)[2:]}' for y in range(2024, 2002, -1)]
+    return render(request, 'main/season_simulation.html', {
+        'seasons':         seasons,
+        'max_simulations': MAX_SIMULATIONS,
+    })
 
 
 @login_required
 @require_GET
-def simulate_season_stream_view(request):
+def season_simulation_stream(request):
+    season_str = request.GET.get('season', '')
+
+    try:
+        n_simulations = int(request.GET.get('n_simulations', 10000))
+    except (ValueError, TypeError):
+        n_simulations = 10000
+
     def event_stream():
-        pass
+        try:
+            if not season_str:
+                yield _sse_event('scenario_error', {'message': 'No season provided.'})
+                return
+
+            if not (1 <= n_simulations <= MAX_SIMULATIONS):
+                yield _sse_event('scenario_error', {'message': f'Simulations must be between 1 and {MAX_SIMULATIONS:,}.'})
+                return
+
+            season_start_year = int(season_str.split('/')[0])
+
+            yield _sse_event('status', {'message': 'Loading fixtures...'})
+            fixture_df = load_season_fixtures(season_str)
+            if fixture_df.empty:
+                yield _sse_event('scenario_error', {'message': f'No fixtures found for {season_str}.'})
+                return
+            fixtures = fixture_df[['home_team', 'away_team', 'matchweek']].to_dict('records')
+
+            yield _sse_event('status', {'message': 'Loading parameters...'})
+            snapshots = load_snapshots(season_str)
+
+            yield _sse_event('status', {'message': 'Simulating...'})
+
+            for completed, result in stream_season_simulation(
+                fixtures, snapshots, n_simulations, season_start_year
+            ):
+                if result is None:
+                    yield _sse_event('progress', {'attempted': completed, 'total': n_simulations})
+                else:
+                    yield _sse_event('complete', result)
+
+        except Exception as e:
+            yield _sse_event('scenario_error', {'message': str(e)})
 
     response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
-    response['Cache-Control']     = 'no-cache'
+    response['Cache-Control']    = 'no-cache'
     response['X-Accel-Buffering'] = 'no'
     return response
 

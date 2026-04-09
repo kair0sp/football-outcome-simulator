@@ -1,6 +1,8 @@
 import numpy as np
 from main.services.statistical_model import scoreline_matrix
-from main.services.simulation_engine import _build_sampling_distribution, _sample_scoreline
+from main.services.simulation_engine import (
+    _build_sampling_distribution, _sample_scoreline, ECL_INTRODUCTION_YEAR, _init_accumulators, _update_accumulators,
+    )
 
 
 STREAK_CHARS = {
@@ -265,7 +267,7 @@ def validate_scenario_params(scenario_type, scenario_params):
 def stream_scenario(season_fixtures, snapshots, n_simulations, scenario_type, scenario_params, points_deductions=None):
     validate_scenario_params(scenario_type, scenario_params)
 
-    teams, fixture_distributions = _prepare_simulation(season_fixtures, snapshots)
+    teams, fixture_distributions = season_fixtures, snapshots
     counts     = {t: 0 for t in teams}
     completed  = 0
     batch_size = max(100, n_simulations // 25)
@@ -640,3 +642,162 @@ def stream_first_occurrence(season_fixtures, snapshots, scenario_type, scenario_
 
     # condition was never met within the cap
     yield max_simulations, None
+
+
+"""
+SEASON SIMULATION STREAMING
+"""
+
+
+# number of full season simulations to run per batch before checking progress
+_SEASON_SIM_BATCH = 500
+
+
+def stream_season_simulation(season_fixtures, snapshots, n_simulations, season_start_year, points_deductions=None):
+    if n_simulations < 1:
+        raise ValueError('n_simulations must be at least 1.')
+    if not season_fixtures:
+        raise ValueError('season_fixtures is empty.')
+
+    teams, ordered_fixtures, cum_prob_matrix, matchweeks, _ = \
+        _prepare_vectorised_fixtures(season_fixtures, snapshots)
+
+    n_teams      = len(teams)
+    n_fixtures   = len(ordered_fixtures)
+    ecl_eligible = season_start_year >= ECL_INTRODUCTION_YEAR
+
+    # group fixture indices by matchweek for iterating in order
+    mw_fixture_indices = {}
+    for i, f in enumerate(ordered_fixtures):
+        mw = f['matchweek']
+        if mw not in mw_fixture_indices:
+            mw_fixture_indices[mw] = []
+        mw_fixture_indices[mw].append(i)
+
+    acc         = _init_accumulators(teams, n_teams)
+    points_freq = {t: {} for t in teams}
+
+    completed         = 0
+    progress_interval = max(_SEASON_SIM_BATCH, n_simulations // 100)
+    next_yield        = progress_interval
+
+    while completed < n_simulations:
+        batch = min(_SEASON_SIM_BATCH, n_simulations - completed)
+
+        for _ in range(batch):
+            # sample all 380 fixtures in one vectorised numpy call
+            u       = np.random.random(n_fixtures)
+            indices = (cum_prob_matrix >= u[:, np.newaxis]).argmax(axis=1)
+            home_goals_all = _COORDS_ARRAY[indices, 0]
+            away_goals_all = _COORDS_ARRAY[indices, 1]
+
+            pts    = {t: 0 for t in teams}
+            gf     = {t: 0 for t in teams}
+            ga     = {t: 0 for t in teams}
+            wins   = {t: 0 for t in teams}
+            draws  = {t: 0 for t in teams}
+            losses = {t: 0 for t in teams}
+
+            if points_deductions:
+                for team, ded in points_deductions.items():
+                    if team in pts:
+                        pts[team] -= int(ded)
+
+            for mw in matchweeks:
+                for i in mw_fixture_indices[mw]:
+                    ht = ordered_fixtures[i]['home_team']
+                    at = ordered_fixtures[i]['away_team']
+                    hg = int(home_goals_all[i])
+                    ag = int(away_goals_all[i])
+
+                    gf[ht] += hg
+                    ga[ht] += ag
+                    gf[at] += ag
+                    ga[at] += hg
+
+                    if hg > ag:
+                        pts[ht] += 3
+                        wins[ht]   += 1
+                        losses[at] += 1
+                    elif hg == ag:
+                        pts[ht] += 1
+                        pts[at] += 1
+                        draws[ht] += 1
+                        draws[at] += 1
+                    else:
+                        pts[at] += 3
+                        wins[at]   += 1
+                        losses[ht] += 1
+
+            sorted_table = sorted(
+                teams,
+                key=lambda t: (pts[t], gf[t] - ga[t], gf[t]),
+                reverse=True
+            )
+
+            _update_accumulators(acc, sorted_table, pts, gf, ga, wins, draws, losses, ecl_eligible, n_teams)
+
+            for t in teams:
+                v = pts[t]
+                points_freq[t][v] = points_freq[t].get(v, 0) + 1
+
+        completed += batch
+        if completed >= next_yield or completed == n_simulations:
+            yield completed, None
+            next_yield = completed + progress_interval
+
+    avg_table = sorted(
+        [
+            {
+                'team':                t,
+                'avg_wins':            round(acc['total_wins'][t]   / n_simulations, 2),
+                'avg_draws':           round(acc['total_draws'][t]  / n_simulations, 2),
+                'avg_losses':          round(acc['total_losses'][t] / n_simulations, 2),
+                'avg_goals_for':       round(acc['total_gf'][t]     / n_simulations, 2),
+                'avg_goals_against':   round(acc['total_ga'][t]     / n_simulations, 2),
+                'avg_goal_difference': round((acc['total_gf'][t] - acc['total_ga'][t]) / n_simulations, 2),
+                'avg_points':          round(acc['total_pts'][t]    / n_simulations, 2),
+            }
+            for t in teams
+        ],
+        key=lambda r: r['avg_points'],
+        reverse=True
+    )
+
+    probabilities = {
+        t: {
+            'title_pct':     round(acc['title'][t]     / n_simulations * 100, 2),
+            'ucl_pct':       round(acc['ucl'][t]       / n_simulations * 100, 2),
+            'el_pct':        round(acc['el'][t]        / n_simulations * 100, 2),
+            'ecl_pct':       round(acc['ecl'][t]       / n_simulations * 100, 2),
+            'relegated_pct': round(acc['relegated'][t] / n_simulations * 100, 2),
+        }
+        for t in teams
+    }
+
+    position_matrix = {
+        t: {
+            pos: round(acc['positions'][t][pos] / n_simulations * 100, 2)
+            for pos in range(1, n_teams + 1)
+        }
+        for t in teams
+    }
+
+    # excludes points values that never occurred
+    points_distribution = {
+        t: {
+            str(v): round(cnt / n_simulations * 100, 3)
+            for v, cnt in sorted(points_freq[t].items())
+        }
+        for t in teams
+    }
+
+    yield n_simulations, {
+        'avg_table':           avg_table,
+        'probabilities':       probabilities,
+        'position_matrix':     position_matrix,
+        'points_distribution': points_distribution,
+        'ecl_eligible':        ecl_eligible,
+        'n_simulations':       n_simulations,
+        'teams':               teams,
+    }

@@ -1,0 +1,123 @@
+{% extends "main/base.html" %}
+{% load static %}
+
+{% block title %}Season Simulation{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'main/css/scenario.css' %}">
+<link rel="stylesheet" href="{% static 'main/css/season_simulation.css' %}">
+{% endblock %}
+
+{% block content %}
+<div id="ss-container" class="scenario-container"
+  data-stream-url="{% url 'main:season_simulation_stream' %}"
+  data-max-simulations="{{ max_simulations }}">
+
+  <h1>Season Simulation</h1>
+  <p class="page-subtitle">
+    Run Monte Carlo simulations across a full Premier League season and analyse the probabilistic outcomes
+    for every team, from average final standings to qualification likelihoods and finish distributions.
+  </p>
+
+  <form id="ss-form" autocomplete="off">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="field-label" for="ss-season">Season</label>
+        <select id="ss-season" class="form-control">
+          {% for season in seasons %}
+          <option value="{{ season }}">{{ season }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="field-label" for="ss-n-simulations">Simulations (max {{ max_simulations|floatformat:"0" }})</label>
+        <input type="number" id="ss-n-simulations" class="form-control"
+          min="1" max="{{ max_simulations }}" value="10000">
+      </div>
+    </div>
+    <button type="submit" id="ss-run-btn" class="btn-run">Run Simulation</button>
+  </form>
+
+  <div id="ss-error-banner" class="error-banner" style="display:none"></div>
+
+  <div id="ss-progress-section" class="progress-section" style="display:none">
+    <p id="ss-status-msg" class="progress-status"></p>
+    <p id="ss-sim-counter" class="progress-counter"></p>
+    <div class="progress-track">
+      <div id="ss-progress-fill" class="progress-fill"></div>
+    </div>
+  </div>
+
+  <div id="ss-results-section" style="display:none">
+
+    <!-- average league table -->
+    <div class="result-block">
+      <h2 class="result-block-title">Average League Table</h2>
+      <p class="results-description" id="ss-results-description"></p>
+      <div class="table-scroll">
+        <table class="league-table">
+          <thead>
+            <tr>
+              <th>Pos</th>
+              <th>Team</th>
+              <th title="Average wins">W</th>
+              <th title="Average draws">D</th>
+              <th title="Average losses">L</th>
+              <th title="Average goals for">GF</th>
+              <th title="Average goals against">GA</th>
+              <th title="Average goal difference">GD</th>
+              <th title="Average points">Pts</th>
+            </tr>
+          </thead>
+          <tbody id="ss-avg-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- qualification probabilities -->
+    <div class="result-block">
+      <h2 class="result-block-title">Qualification Probabilities</h2>
+      <div class="table-scroll">
+        <table class="league-table qual-table">
+          <thead>
+            <tr>
+              <th style="text-align:left">Team</th>
+              <th class="qual-th qual-title">Title %</th>
+              <th class="qual-th qual-ucl">UCL %</th>
+              <th class="qual-th qual-el">UEL %</th>
+              <th class="qual-th qual-ecl" id="ss-ecl-th">UECL %</th>
+              <th class="qual-th qual-rel">Relegation %</th>
+            </tr>
+          </thead>
+          <tbody id="ss-qual-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- position probability matrix -->
+    <div class="result-block">
+      <h2 class="result-block-title">Position Probability Matrix</h2>
+      <p class="results-description">Percentage chance of each team finishing in a given position across all simulations.</p>
+      <div class="table-scroll">
+        <table class="matrix-table" id="ss-matrix-table"></table>
+      </div>
+    </div>
+
+    <!-- points distribution chart -->
+    <div class="result-block">
+      <h2 class="result-block-title">Points Distribution</h2>
+      <p class="results-description">Select teams to plot their simulated points distribution.</p>
+      <div id="ss-team-selector" class="checkbox-grid ss-team-selector"></div>
+      <div class="chart-wrapper">
+        <canvas id="ss-points-chart"></canvas>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block footer %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="{% static 'main/js/season_simulation.js' %}"></script>
+{% endblock %}

@@ -22,13 +22,13 @@
           Home
         </a>
 
-        <a href="{% url 'main:simulate_match' %}"
-          class="nav-link {% if request.resolver_match.url_name == 'simulate_match' or request.GET.next and '/simulate-match' in request.GET.next %}active{% endif %}">
+        <a href="{% url 'main:match_simulation' %}"
+          class="nav-link {% if request.resolver_match.url_name == 'match_simulation' or request.GET.next and '/simulate-match' in request.GET.next %}active{% endif %}">
           Simulate Match
         </a>
 
-        <a href="{% url 'main:simulate_season' %}"
-          class="nav-link {% if request.resolver_match.url_name == 'simulate_season' or request.GET.next and '/simulate-season' in request.GET.next %}active{% endif %}">
+        <a href="{% url 'main:season_simulation' %}"
+          class="nav-link {% if request.resolver_match.url_name == 'season_simulation' or request.GET.next and '/simulate-season' in request.GET.next %}active{% endif %}">
           Simulate Season
         </a>
 

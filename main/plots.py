@@ -212,7 +212,7 @@ def plot_gap_distribution(gaps, threshold):
 
 
 def plot_season_points_comparison(raw_table, cal_table):
-    # raw_table, cal_table: avg_table lists from simulate_season
+    # raw_table, cal_table: avg_table lists from season_simulation
     teams = [row['team'] for row in raw_table]
     raw_pts = [row['avg_points'] for row in raw_table]
     cal_pts = [row['avg_points'] for row in cal_table]

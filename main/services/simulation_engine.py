@@ -82,7 +82,7 @@ MATCH SIMULATION
 """
 
 # simulates a single fixture between 2 teams n amount of times
-def simulate_match(home_team, away_team, params, n_simulations, away_params=None, match_features=None):
+def match_simulation(home_team, away_team, params, n_simulations, away_params=None, match_features=None):
     if n_simulations < 1:
         raise ValueError(f'n_simulations must be at least 1, got {n_simulations}.')
 
@@ -154,10 +154,54 @@ def simulate_match(home_team, away_team, params, n_simulations, away_params=None
 SEASON SIMULATION
 """
 
+
 ECL_INTRODUCTION_YEAR = 2021
 
+
+# initialises per team accumulator dictionary
+def _init_accumulators(teams, n_teams):
+    return {
+        'title':        {t: 0 for t in teams},
+        'ucl':          {t: 0 for t in teams},
+        'el':           {t: 0 for t in teams},
+        'ecl':          {t: 0 for t in teams},
+        'relegated':    {t: 0 for t in teams},
+        'total_pts':    {t: 0 for t in teams},
+        'total_gf':     {t: 0 for t in teams},
+        'total_ga':     {t: 0 for t in teams},
+        'total_wins':   {t: 0 for t in teams},
+        'total_draws':  {t: 0 for t in teams},
+        'total_losses': {t: 0 for t in teams},
+        'positions':    {t: {pos: 0 for pos in range(1, n_teams + 1)} for t in teams},
+    }
+
+
+def _update_accumulators(acc, sorted_table, pts, gf, ga, wins, draws, losses, ecl_eligible, n_teams):
+    for pos, team in enumerate(sorted_table):
+        rank = pos + 1
+        if rank == 1:
+            acc['title'][team] += 1
+        if rank <= 4:
+            acc['ucl'][team] += 1
+        elif rank <= 6:
+            acc['el'][team] += 1
+        elif rank == 7 and ecl_eligible:
+            acc['ecl'][team] += 1
+        if rank > n_teams - 3:
+            acc['relegated'][team] += 1
+        acc['positions'][team][rank] += 1
+
+    for t in sorted_table:
+        acc['total_pts'][t]    += pts[t]
+        acc['total_gf'][t]     += gf[t]
+        acc['total_ga'][t]     += ga[t]
+        acc['total_wins'][t]   += wins[t]
+        acc['total_draws'][t]  += draws[t]
+        acc['total_losses'][t] += losses[t]
+
+
 # simulates an entire season n amount of times
-def simulate_season(season_fixtures, snapshots, n_simulations, season_start_year, points_deductions=None):
+def season_simulation(season_fixtures, snapshots, n_simulations, season_start_year, points_deductions=None):
     if n_simulations < 1:
         raise ValueError(f'n_simulations must be at least 1, got {n_simulations}.')
 
@@ -196,22 +240,8 @@ def simulate_season(season_fixtures, snapshots, n_simulations, season_start_year
 
     # outcomes im tracking for each team
     ecl_eligible    = season_start_year >= ECL_INTRODUCTION_YEAR
-
-    title_count     = {t: 0 for t in teams}
-    ucl_count       = {t: 0 for t in teams}
-    el_count        = {t: 0 for t in teams}
-    ecl_count       = {t: 0 for t in teams}
-    relegated_count = {t: 0 for t in teams}
+    acc             = _init_accumulators(teams, n_teams)
     points_distribution = {t: [] for t in teams}
-    position_counts = {t: {pos: 0 for pos in range(1, n_teams + 1)} for t in teams}
-
-    # running totals for computing average final table
-    total_points = {t: 0 for t in teams}
-    total_gf     = {t: 0 for t in teams}
-    total_ga     = {t: 0 for t in teams}
-    total_wins   = {t: 0 for t in teams}
-    total_draws  = {t: 0 for t in teams}
-    total_losses = {t: 0 for t in teams}
 
     # store each simulation's final sorted table for returning the last run
     last_final_table = None
@@ -286,29 +316,9 @@ def simulate_season(season_fixtures, snapshots, n_simulations, season_start_year
             for pos, t in enumerate(sorted_table)
         ]
 
-        # accumulate position counts
-        for pos, team in enumerate(sorted_table):
-            rank = pos + 1
-            if rank == 1:
-                title_count[team] += 1
-            if rank <= 4:
-                ucl_count[team] += 1
-            elif rank <= 6:
-                el_count[team] += 1
-            elif rank == 7 and ecl_eligible:
-                ecl_count[team] += 1
-            if rank > n_teams - 3:   # bottom 3 are relegated
-                relegated_count[team] += 1
-            position_counts[team][rank] += 1
+        _update_accumulators(acc, sorted_table, pts, gf, ga, wins, draws, losses, ecl_eligible, n_teams)
 
-        # accumulate running totals
         for t in teams:
-            total_points[t] += pts[t]
-            total_gf[t]     += gf[t]
-            total_ga[t]     += ga[t]
-            total_wins[t]   += wins[t]
-            total_draws[t]  += draws[t]
-            total_losses[t] += losses[t]
             points_distribution[t].append(pts[t])
 
     # build average table sorted by average points descending
@@ -316,13 +326,13 @@ def simulate_season(season_fixtures, snapshots, n_simulations, season_start_year
         [
             {
                 'team':                t,
-                'avg_points':          round(total_points[t] / n_simulations, 2),
-                'avg_goals_for':       round(total_gf[t]     / n_simulations, 2),
-                'avg_goals_against':   round(total_ga[t]     / n_simulations, 2),
-                'avg_goal_difference': round((total_gf[t] - total_ga[t]) / n_simulations, 2),
-                'avg_wins':            round(total_wins[t]   / n_simulations, 2),
-                'avg_draws':           round(total_draws[t]  / n_simulations, 2),
-                'avg_losses':          round(total_losses[t] / n_simulations, 2),
+                'avg_points':          round(acc['total_pts'][t]    / n_simulations, 2),
+                'avg_goals_for':       round(acc['total_gf'][t]     / n_simulations, 2),
+                'avg_goals_against':   round(acc['total_ga'][t]     / n_simulations, 2),
+                'avg_goal_difference': round((acc['total_gf'][t] - acc['total_ga'][t]) / n_simulations, 2),
+                'avg_wins':            round(acc['total_wins'][t]   / n_simulations, 2),
+                'avg_draws':           round(acc['total_draws'][t]  / n_simulations, 2),
+                'avg_losses':          round(acc['total_losses'][t] / n_simulations, 2),
             }
             for t in teams
         ],
@@ -330,27 +340,26 @@ def simulate_season(season_fixtures, snapshots, n_simulations, season_start_year
         reverse=True
     )
 
-    # build probability dict
     probabilities = {
         t: {
-            'title_pct':      round(title_count[t]     / n_simulations * 100, 2),
-            'ucl_pct':        round(ucl_count[t]       / n_simulations * 100, 2),
-            'el_pct':         round(el_count[t]        / n_simulations * 100, 2),
-            'ecl_pct':        round(ecl_count[t]       / n_simulations * 100, 2),
-            'relegated_pct':  round(relegated_count[t] / n_simulations * 100, 2),
+            'title_pct':     round(acc['title'][t]     / n_simulations * 100, 2),
+            'ucl_pct':       round(acc['ucl'][t]       / n_simulations * 100, 2),
+            'el_pct':        round(acc['el'][t]        / n_simulations * 100, 2),
+            'ecl_pct':       round(acc['ecl'][t]       / n_simulations * 100, 2),
+            'relegated_pct': round(acc['relegated'][t] / n_simulations * 100, 2),
         }
         for t in teams
     }
 
     return {
-        'n_simulations': n_simulations,
-        'final_table':   last_final_table,
-        'avg_table':     avg_table,
-        'probabilities': probabilities,
+        'n_simulations':       n_simulations,
+        'final_table':         last_final_table,
+        'avg_table':           avg_table,
+        'probabilities':       probabilities,
         'points_distribution': points_distribution,
         'position_matrix': {
             t: {
-                pos: round(position_counts[t][pos] / n_simulations * 100, 2)
+                pos: round(acc['positions'][t][pos] / n_simulations * 100, 2)
                 for pos in range(1, n_teams + 1)
             }
             for t in teams

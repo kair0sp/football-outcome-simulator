@@ -404,11 +404,11 @@
 }
 
 /* qualification zone highlights */
-.zone-title td  { background: rgba(234, 179, 8,   0.12); border-left: 3px solid rgba(234, 179, 8,   0.7); }
-.zone-ucl td    { background: rgba(59,  130, 246, 0.12); border-left: 3px solid rgba(59,  130, 246, 0.7); }
-.zone-el td     { background: rgba(249, 115, 22,  0.12); border-left: 3px solid rgba(249, 115, 22,  0.7); }
-.zone-ecl td    { background: rgba(34,  197, 94,  0.12); border-left: 3px solid rgba(34,  197, 94,  0.7); }
-.zone-rel td    { background: rgba(185, 28,  28,  0.12); border-left: 3px solid rgba(185, 28,  28,  0.7); }
+.zone-title td  { background: rgba(234, 179, 8,   0.12); }
+.zone-ucl td    { background: rgba(59,  130, 246, 0.12); }
+.zone-el td     { background: rgba(249, 115, 22,  0.12); }
+.zone-ecl td    { background: rgba(34,  197, 94,  0.12); }
+.zone-rel td    { background: rgba(185, 28,  28,  0.12); }
 
 /* fixture table */
 .fixture-table {
