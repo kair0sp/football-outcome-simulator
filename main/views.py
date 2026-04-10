@@ -6,8 +6,11 @@ from django.contrib.auth.decorators import login_required
 from django.http import StreamingHttpResponse, JsonResponse
 from django.views.decorators.http import require_GET
 from .forms import RegisterForm
-from main.services.data_service import load_season_fixtures, load_snapshots, get_season_teams
 from main.services.scenario_service import stream_scenario, stream_first_occurrence, stream_season_simulation
+from main.services.simulation_engine import match_simulation
+from main.services.data_service import (load_season_fixtures, load_snapshots, get_season_teams, 
+                                        get_match_features, get_season_fixtures_grouped,
+                                        )
 
 
 MAX_SIMULATIONS = 1_000_000
@@ -80,14 +83,85 @@ def register_view(request):
 
 @login_required
 def match_simulation_view(request):
-    return render(request, "main/match_simulation.html")
+    seasons = [f'{y}/{str(y + 1)[2:]}' for y in range(2024, 2002, -1)]
+    return render(request, 'main/match_simulation.html', {
+        'seasons':         seasons,
+        'max_simulations': MAX_SIMULATIONS,
+    })
 
 
 @login_required
 @require_GET
 def match_simulation_stream_view(request):
     def event_stream():
-        pass
+        try:
+            season_name = request.GET.get('season', '').strip()
+            home_team   = request.GET.get('home_team', '').strip()
+            away_team   = request.GET.get('away_team', '').strip()
+
+            try:
+                matchweek     = int(request.GET.get('matchweek', 1))
+                n_simulations = int(request.GET.get('n_simulations', 10000))
+            except ValueError:
+                yield _sse_event('scenario_error', {'message': 'Invalid parameters.'})
+                return
+
+            if not all([season_name, home_team, away_team]):
+                yield _sse_event('scenario_error', {'message': 'Missing required parameters.'})
+                return
+
+            if not (1 <= n_simulations <= MAX_SIMULATIONS):
+                yield _sse_event('scenario_error', {'message': f'Simulations must be between 1 and {MAX_SIMULATIONS:,}.'})
+                return
+
+            yield _sse_event('status', {'message': 'Loading parameters...'})
+
+            snapshots = load_snapshots(season_name)
+            if not snapshots:
+                yield _sse_event('scenario_error', {'message': f'No model parameters found for {season_name}.'})
+                return
+
+            # use the most recent snapshot taken before this matchweek
+            available_matchweeks = sorted(snapshots.keys())
+            valid       = [m for m in available_matchweeks if m <= matchweek]
+            snapshot_mw = valid[-1] if valid else available_matchweeks[0]
+            params      = snapshots[snapshot_mw]
+
+            yield _sse_event('status', {'message': 'Loading features...'})
+
+            # returns None for early matchweeks where rolling window cannot be filled
+            # match_simulation falls back to pure poisson in that case
+            match_features = get_match_features(season_name, home_team, away_team, matchweek)
+
+            yield _sse_event('status', {'message': 'Running simulations...'})
+
+            result = match_simulation(home_team, away_team, params, n_simulations, match_features=match_features)
+
+            n = result['n_simulations']
+            goal_matrix_pct = [
+                [round(int(result['goal_matrix'][h][a]) / n * 100, 2) for a in range(11)]
+                for h in range(11)
+            ]
+
+            yield _sse_event('complete', {
+                'home_team':            result['home_team'],
+                'away_team':            result['away_team'],
+                'n_simulations':        n,
+                'home_wins':            result['home_wins'],
+                'draws':                result['draws'],
+                'away_wins':            result['away_wins'],
+                'home_win_pct':         result['home_win_pct'],
+                'draw_pct':             result['draw_pct'],
+                'away_win_pct':         result['away_win_pct'],
+                'avg_home_goals':       result['avg_home_goals'],
+                'avg_away_goals':       result['avg_away_goals'],
+                'home_clean_sheet_pct': result['home_clean_sheet_pct'],
+                'away_clean_sheet_pct': result['away_clean_sheet_pct'],
+                'goal_matrix_pct':      goal_matrix_pct,
+            })
+
+        except Exception as e:
+            yield _sse_event('scenario_error', {'message': str(e)})
 
     response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
     response['Cache-Control']     = 'no-cache'
@@ -395,3 +469,12 @@ def _parse_first_occurrence_params(get_params, scenario_type):
         params['threshold2'] = int(t2) if t2 else None
 
     return params
+
+
+@login_required
+@require_GET
+def get_season_fixtures_view(request):
+    season_name = request.GET.get('season', '').strip()
+    if not season_name:
+        return JsonResponse({'fixtures': {}})
+    return JsonResponse({'fixtures': get_season_fixtures_grouped(season_name)})

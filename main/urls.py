@@ -31,4 +31,5 @@ urlpatterns = [
     path("scenario-explorer/stream/", views.scenario_explorer_stream_view, name="scenario_explorer_stream"),
 
     path("get-season-teams/", views.get_season_teams_view, name="get_season_teams"),
+    path("get-season-fixtures/", views.get_season_fixtures_view, name="get_season_fixtures"),
 ]

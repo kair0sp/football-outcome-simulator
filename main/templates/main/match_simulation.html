@@ -1,9 +1,132 @@
 {% extends "main/base.html" %}
+{% load static %}
 
-{% block title %}Home{% endblock %}
+{% block title %}Match Simulation{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'main/css/match_simulation.css' %}">
+<link rel="stylesheet" href="{% static 'main/css/scenario.css' %}">
+{% endblock %}
 
 {% block content %}
-  <main class="page">
-    <h1>Simulate Match</h1>
-  </main>
+<div class="page">
+  <div class="scenario-container"
+       id="ms-container"
+       data-stream-url="{% url 'main:match_simulation_stream' %}"
+       data-fixtures-url="{% url 'main:get_season_fixtures' %}"
+       data-max-simulations="{{ max_simulations }}">
+
+    <h1>Match Simulation</h1>
+    <p class="page-subtitle">Select a fixture and simulate it using the ensemble model.</p>
+
+    <form id="ms-form">
+
+      <div class="form-group">
+        <label class="field-label" for="ms-season">Season</label>
+        <select id="ms-season" class="form-control">
+          {% for season in seasons %}
+          <option value="{{ season }}" {% if forloop.first %}selected{% endif %}>{{ season }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="field-label">Fixture</label>
+        <div class="ms-pagination">
+          <button type="button" class="pagination-btn" id="ms-mw-prev">&#8592;</button>
+          <span class="pagination-label" id="ms-mw-label">Matchweek 1</span>
+          <button type="button" class="pagination-btn" id="ms-mw-next">&#8594;</button>
+        </div>
+        <div id="ms-fixture-list" class="ms-fixture-list">
+          <p class="ms-msg">Loading fixtures...</p>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="ms-n-simulations">Number of Simulations</label>
+        <input id="ms-n-simulations" type="number" class="form-control"
+               value="10000" min="1" max="{{ max_simulations }}" step="1">
+      </div>
+
+      <button type="submit" class="btn-run" id="ms-run-btn" disabled>Select a Fixture</button>
+
+    </form>
+
+    <div id="ms-error-banner" class="error-banner" style="display:none"></div>
+
+    <div id="ms-progress-section" class="progress-section" style="display:none">
+      <p class="progress-status" id="ms-status-msg"></p>
+      <p class="progress-counter" id="ms-sim-counter"></p>
+      <div class="progress-track">
+        <div class="progress-fill" id="ms-progress-fill"></div>
+      </div>
+    </div>
+
+    <div id="ms-results-section" style="display:none">
+      <div class="result-block">
+
+        <h2 class="result-block-title" id="ms-result-title"></h2>
+
+        <div class="ms-outcome-bar-wrapper">
+          <div class="ms-outcome-bar">
+            <div class="ms-bar-home" id="ms-bar-home"></div>
+            <div class="ms-bar-draw" id="ms-bar-draw"></div>
+            <div class="ms-bar-away" id="ms-bar-away"></div>
+          </div>
+          <div class="ms-outcome-labels">
+            <span id="ms-label-home"></span>
+            <span id="ms-label-draw"></span>
+            <span id="ms-label-away"></span>
+          </div>
+        </div>
+
+        <div class="ms-stats-grid ms-stats-outcomes">
+          <div class="ms-stat-block ms-stat-home">
+            <span class="ms-stat-label">Home Wins</span>
+            <span class="ms-stat-value" id="ms-stat-hw"></span>
+          </div>
+          <div class="ms-stat-block ms-stat-draw">
+            <span class="ms-stat-label">Draws</span>
+            <span class="ms-stat-value" id="ms-stat-d"></span>
+          </div>
+          <div class="ms-stat-block ms-stat-away">
+            <span class="ms-stat-label">Away Wins</span>
+            <span class="ms-stat-value" id="ms-stat-aw"></span>
+          </div>
+        </div>
+
+        <div class="ms-stats-grid ms-stats-perf">
+          <div class="ms-stat-block">
+            <span class="ms-stat-label" id="ms-label-hg">Avg Goals</span>
+            <span class="ms-stat-value" id="ms-stat-hg"></span>
+          </div>
+          <div class="ms-stat-block">
+            <span class="ms-stat-label" id="ms-label-ag">Avg Goals</span>
+            <span class="ms-stat-value" id="ms-stat-ag"></span>
+          </div>
+          <div class="ms-stat-block">
+            <span class="ms-stat-label" id="ms-label-hcs">Clean Sheet</span>
+            <span class="ms-stat-value" id="ms-stat-hcs"></span>
+          </div>
+          <div class="ms-stat-block">
+            <span class="ms-stat-label" id="ms-label-acs">Clean Sheet</span>
+            <span class="ms-stat-value" id="ms-stat-acs"></span>
+          </div>
+        </div>
+
+        <h3 class="ms-section-heading">Score Probability Matrix</h3>
+        <p class="results-description">Probability (%) of each scoreline. Rows = home goals scored, columns = away goals scored.</p>
+        <div class="table-scroll">
+          <table class="ms-matrix-table" id="ms-score-matrix"></table>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'main/js/match_simulation.js' %}"></script>
 {% endblock %}

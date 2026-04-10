@@ -1,9 +1,9 @@
 import numpy as np
+import pandas as pd
 from sklearn.linear_model import LogisticRegression
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import StandardScaler, LabelEncoder
 from sklearn.ensemble import RandomForestClassifier
-from main.services.data_service import load_match_data
-from main.services.feature_engineering import build_features, get_feature_columns
+from main.services.feature_engineering import get_feature_columns
 
 
 RESULT_ENCODING = {'H': 0, 'D': 1, 'A': 2}
@@ -28,7 +28,7 @@ def split_dataset(df):
     return X_train, X_test, y_train, y_test, train, test
 
 
-# trains a logistic regression classifier with OvR strategy and balanced class weights
+# trains a logistic regression classifier using one vs the rest strategy and balanced class weights
 # features are scaled since logistic regression is sensitive to feature magnitude
 def train_logistic_regression(X_train, y_train):
     scaler = StandardScaler()
@@ -85,8 +85,17 @@ def _get_trained_models():
     if _MODEL_CACHE:
         return _MODEL_CACHE
 
-    df = load_match_data()
-    df, le = build_features(df)
+    from main.services.data_service import _load_feature_cache
+
+    # reuses the prebuilt feature cache instead of rebuilding from scratch
+    df = _load_feature_cache()
+    if df is None:
+        raise RuntimeError('feature cache not found. run generate_feature_cache first.')
+
+    # le is not stored in the pickle so its rebuilt from the cached df
+    le = LabelEncoder()
+    all_teams = pd.concat([df['home_team'], df['away_team']]).unique()
+    le.fit(all_teams)
 
     feature_cols = get_feature_columns()
     train = df[df['start_year'] <= TRAIN_CUTOFF_YEAR]
@@ -99,15 +108,15 @@ def _get_trained_models():
 
     _MODEL_CACHE.update({
         'lr_model': lr_model,
-        'scaler': scaler,
+        'scaler':   scaler,
         'rf_model': rf_model,
-        'le': le,
+        'le':       le,
     })
 
     return _MODEL_CACHE
 
 
-# match_features is a dict of all features except home_team_enc and away_team_enc,
+# match_features is a dictionary of all features except home_team_enc and away_team_enc,
 # which are derived here from the team name strings using the stored label encoder
 def get_ml_probabilities(home_team, away_team, match_features):
     cache = _get_trained_models()
@@ -130,7 +139,7 @@ def get_ml_probabilities(home_team, away_team, match_features):
     return lr_probs, rf_probs
 
 
-# expects a pd.Series with all feature columns already populated including team encodings
+# this function expects a pd.Series with all feature columns already populated including team encodings
 def get_match_probabilities(features):
     cache = _get_trained_models()
     lr_model = cache['lr_model']
@@ -143,7 +152,7 @@ def get_match_probabilities(features):
     lr_proba = lr_model.predict_proba(scaler.transform(x))[0]
     rf_proba = rf_model.predict_proba(x)[0]
 
-    # classes_ is [0, 1, 2] where 0=H, 1=D, 2=A per RESULT_ENCODING
+    # classes_ is [0, 1, 2] where 0=H, 1=D, 2=A from RESULT_ENCODING
     def to_dict(proba):
         return {'home': proba[0], 'draw': proba[1], 'away': proba[2]}
 

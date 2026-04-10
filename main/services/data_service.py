@@ -1,6 +1,7 @@
 import pandas as pd
 from main.models import Match
 import os
+import pickle
 
 
 ODDS_SEASONS = {
@@ -324,3 +325,61 @@ def get_season_teams(season_name):
         .values_list('away_team__team_name', flat=True).distinct()
     )
     return sorted(home_teams | away_teams)
+
+FEATURE_CACHE_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'feature_cache')
+FEATURE_CACHE_PATH = os.path.join(FEATURE_CACHE_DIR, 'all_seasons.pkl')
+_FEATURE_CACHE_MEM = {}
+
+
+def _load_feature_cache():
+    if 'df' in _FEATURE_CACHE_MEM:
+        return _FEATURE_CACHE_MEM['df']
+    if os.path.exists(FEATURE_CACHE_PATH):
+        with open(FEATURE_CACHE_PATH, 'rb') as f:
+            df = pickle.load(f)
+        _FEATURE_CACHE_MEM['df'] = df
+        return df
+    return None
+
+
+def get_match_features(season_name, home_team, away_team, matchweek):
+    from main.services.feature_engineering import get_feature_columns
+
+    df_feat = _load_feature_cache()
+    if df_feat is None:
+        return None
+
+    match_row = df_feat[
+        (df_feat['season'] == season_name) &
+        (df_feat['home_team'] == home_team) &
+        (df_feat['away_team'] == away_team) &
+        (df_feat['matchweek'] == matchweek)
+    ]
+
+    if match_row.empty:
+        return None
+
+    feature_cols = get_feature_columns()
+    non_enc_cols = [c for c in feature_cols if c not in ('home_team_enc', 'away_team_enc')]
+
+    return match_row.iloc[0][non_enc_cols].to_dict()
+
+
+# returns all fixtures for a season grouped by matchweek
+# includes unplayed fixtures so any fixture in the season can be simulated
+def get_season_fixtures_grouped(season_name):
+    df = load_season_fixtures(season_name)
+    if df.empty:
+        return {}
+
+    grouped = {}
+    for _, row in df.iterrows():
+        mw = int(row['matchweek'])
+        if mw not in grouped:
+            grouped[mw] = []
+        grouped[mw].append({
+            'home_team': row['home_team'],
+            'away_team': row['away_team'],
+        })
+
+    return grouped
