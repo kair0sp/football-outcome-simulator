@@ -124,6 +124,7 @@ def load_season_fixtures(season_name):
         'matchweek',
         'home_goals',
         'away_goals',
+        'match_date',
     ).order_by('match_number')
 
     df = pd.DataFrame(list(queryset))
@@ -377,9 +378,114 @@ def get_season_fixtures_grouped(season_name):
         mw = int(row['matchweek'])
         if mw not in grouped:
             grouped[mw] = []
+        
+        match_date = row['match_date']
+        date_str = match_date.isoformat() if pd.notna(match_date) and match_date is not None else None
+
         grouped[mw].append({
             'home_team': row['home_team'],
             'away_team': row['away_team'],
+            'match_date': date_str,
         })
 
     return grouped
+
+
+# returns h2h stats and last 5 results between 2 teams strictly before before_date
+def get_head_to_head(home_team, away_team, before_date):
+    from django.db.models import Q
+
+    queryset = Match.objects.select_related(
+        'home_team', 'away_team'
+    ).filter(
+        Q(home_team__team_name=home_team, away_team__team_name=away_team) |
+        Q(home_team__team_name=away_team, away_team__team_name=home_team)
+    ).filter(
+        match_date__lt=before_date,
+        home_goals__isnull=False,
+        away_goals__isnull=False,
+    ).values(
+        'home_team__team_name',
+        'away_team__team_name',
+        'home_goals',
+        'away_goals',
+        'match_date',
+    ).order_by('match_date')
+
+    matches = list(queryset)
+
+    if not matches:
+        return None
+
+    home_wins   = 0
+    away_wins   = 0
+    draws       = 0
+    home_gf     = 0
+    home_ga     = 0
+    away_gf     = 0
+    away_ga     = 0
+    home_cs     = 0
+    away_cs     = 0
+    total       = len(matches)
+
+    for m in matches:
+        ht = m['home_team__team_name']
+        at = m['away_team__team_name']
+        hg = m['home_goals']
+        ag = m['away_goals']
+
+        # accumulate from home_team perspective regardless of which side they played
+        if ht == home_team:
+            home_gf += hg
+            home_ga += ag
+            away_gf += ag
+            away_ga += hg
+            if ag == 0:
+                home_cs += 1
+            if hg == 0:
+                away_cs += 1
+            if hg > ag:
+                home_wins += 1
+            elif hg == ag:
+                draws += 1
+            else:
+                away_wins += 1
+        else:
+            home_gf += ag
+            home_ga += hg
+            away_gf += hg
+            away_ga += ag
+            if hg == 0:
+                home_cs += 1
+            if ag == 0:
+                away_cs += 1
+            if ag > hg:
+                home_wins += 1
+            elif hg == ag:
+                draws += 1
+            else:
+                away_wins += 1
+
+    # last 5 results shown exactly as played
+    last_5 = [
+        {
+            'home_team':  m['home_team__team_name'],
+            'away_team':  m['away_team__team_name'],
+            'home_goals': m['home_goals'],
+            'away_goals': m['away_goals'],
+            'match_date': m['match_date'].strftime('%d %b %Y') if m['match_date'] else '',
+        }
+        for m in reversed(matches[-5:])
+    ]
+
+    return {
+        'total_matches':    total,
+        'home_wins':        home_wins,
+        'away_wins':        away_wins,
+        'draws':            draws,
+        'home_avg_goals':   round(home_gf / total, 2),
+        'away_avg_goals':   round(away_gf / total, 2),
+        'home_cs_pct':      round(home_cs / total * 100, 1),
+        'away_cs_pct':      round(away_cs / total * 100, 1),
+        'last_5':           last_5,
+    }

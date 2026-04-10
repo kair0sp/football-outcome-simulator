@@ -10,11 +10,8 @@
 
 {% block content %}
 <div class="page">
-  <div class="scenario-container"
-       id="ms-container"
-       data-stream-url="{% url 'main:match_simulation_stream' %}"
-       data-fixtures-url="{% url 'main:get_season_fixtures' %}"
-       data-max-simulations="{{ max_simulations }}">
+  <div class="scenario-container" id="ms-container" data-stream-url="{% url 'main:match_simulation_stream' %}"
+    data-fixtures-url="{% url 'main:get_season_fixtures' %}" data-max-simulations="{{ max_simulations }}">
 
     <h1>Match Simulation</h1>
     <p class="page-subtitle">Select a fixture and simulate it using the ensemble model.</p>
@@ -44,8 +41,8 @@
 
       <div class="form-group">
         <label class="field-label" for="ms-n-simulations">Number of Simulations</label>
-        <input id="ms-n-simulations" type="number" class="form-control"
-               value="10000" min="1" max="{{ max_simulations }}" step="1">
+        <input id="ms-n-simulations" type="number" class="form-control" value="10000" min="1"
+          max="{{ max_simulations }}" step="1">
       </div>
 
       <button type="submit" class="btn-run" id="ms-run-btn" disabled>Select a Fixture</button>
@@ -114,6 +111,63 @@
           </div>
         </div>
 
+        <div id="ms-h2h-section" style="display:none">
+          <h3 class="ms-section-heading">Head to Head</h3>
+          <p class="results-description" id="ms-h2h-total"></p>
+
+          <div class="ms-outcome-bar-wrapper">
+            <div class="ms-outcome-bar">
+              <div class="ms-bar-home" id="ms-h2h-bar-home"></div>
+              <div class="ms-bar-draw" id="ms-h2h-bar-draw"></div>
+              <div class="ms-bar-away" id="ms-h2h-bar-away"></div>
+            </div>
+            <div class="ms-outcome-labels">
+              <span id="ms-h2h-label-home"></span>
+              <span id="ms-h2h-label-draw"></span>
+              <span id="ms-h2h-label-away"></span>
+            </div>
+          </div>
+
+          <div class="ms-stats-grid ms-h2h-grid">
+            <div class="ms-stat-block ms-stat-home">
+              <span class="ms-stat-label" id="ms-h2h-hw-label">Home Wins</span>
+              <span class="ms-stat-value" id="ms-h2h-hw"></span>
+            </div>
+            <div class="ms-stat-block ms-stat-draw">
+              <span class="ms-stat-label">Draws</span>
+              <span class="ms-stat-value" id="ms-h2h-draws"></span>
+            </div>
+            <div class="ms-stat-block ms-stat-away">
+              <span class="ms-stat-label" id="ms-h2h-aw-label">Away Wins</span>
+              <span class="ms-stat-value" id="ms-h2h-aw"></span>
+            </div>
+          </div>
+
+          <div class="ms-stats-grid ms-stats-perf">
+            <div class="ms-stat-block">
+              <span class="ms-stat-label" id="ms-h2h-hg-label">Avg Goals</span>
+              <span class="ms-stat-value" id="ms-h2h-hg"></span>
+            </div>
+            <div class="ms-stat-block">
+              <span class="ms-stat-label" id="ms-h2h-ag-label">Avg Goals</span>
+              <span class="ms-stat-value" id="ms-h2h-ag"></span>
+            </div>
+            <div class="ms-stat-block">
+              <span class="ms-stat-label" id="ms-h2h-hcs-label">Clean Sheets</span>
+              <span class="ms-stat-value" id="ms-h2h-hcs"></span>
+            </div>
+            <div class="ms-stat-block">
+              <span class="ms-stat-label" id="ms-h2h-acs-label">Clean Sheets</span>
+              <span class="ms-stat-value" id="ms-h2h-acs"></span>
+            </div>
+          </div>
+
+          <h4 class="ms-section-heading" style="margin-top:20px">Last 5 Results</h4>
+          <table class="ms-h2h-table">
+            <tbody id="ms-h2h-results-body"></tbody>
+          </table>
+        </div>
+
         <h3 class="ms-section-heading">Score Probability Matrix</h3>
         <p class="results-description">Probability (%) of each scoreline. Rows = home goals scored, columns = away goals scored.</p>
         <div class="table-scroll">
@@ -122,7 +176,6 @@
 
       </div>
     </div>
-
   </div>
 </div>
 {% endblock %}

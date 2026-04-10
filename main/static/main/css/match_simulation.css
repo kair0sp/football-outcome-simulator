@@ -214,6 +214,63 @@
   font-size: 11px;
 }
 
+/* h2h grid */
+.ms-h2h-grid {
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 0;
+}
+
+/* h2h results table */
+.ms-h2h-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  margin-bottom: 28px;
+}
+
+.ms-h2h-table tr {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.ms-h2h-table tr:last-child {
+  border-bottom: none;
+}
+
+.ms-h2h-table td {
+  padding: 9px 10px;
+  font-size: 14px;
+  color: var(--white);
+}
+
+.ms-h2h-date {
+  color: var(--grey-2);
+  font-size: 13px;
+  white-space: nowrap;
+  width: 120px;
+  min-width: 120px;
+}
+
+.ms-h2h-home {
+  text-align: right;
+  width: 38%;
+  padding-right: 16px;
+}
+
+.ms-h2h-score {
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  width: 60px;
+  padding: 9px 16px;
+}
+
+.ms-h2h-away {
+  text-align: left;
+  width: 38%;
+  padding-left: 16px;
+}
+
 /* responsiveness */
 @media (max-width: 700px) {
   .ms-stats-outcomes {

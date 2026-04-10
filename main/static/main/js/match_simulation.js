@@ -92,7 +92,8 @@
       return (
         '<div class="ms-fixture-item' + (isSelected ? ' selected' : '') + '" ' +
         'data-home="' + escapeHtml(f.home_team) + '" ' +
-        'data-away="' + escapeHtml(f.away_team) + '">' +
+        'data-away="' + escapeHtml(f.away_team) + '" ' +
+        'data-date="' + (f.match_date || '') + '">' +
         '<span class="ms-fix-home">' + escapeHtml(f.home_team) + '</span>' +
         '<span class="ms-fix-vs">vs</span>' +
         '<span class="ms-fix-away">' + escapeHtml(f.away_team) + '</span>' +
@@ -103,9 +104,10 @@
     fixtureList.querySelectorAll('.ms-fixture-item').forEach(function (el) {
       el.addEventListener('click', function () {
         selectedFixture = {
-          home_team: el.dataset.home,
-          away_team: el.dataset.away,
-          matchweek: currentMw
+          home_team:  el.dataset.home,
+          away_team:  el.dataset.away,
+          matchweek:  currentMw,
+          match_date: el.dataset.date,
         }
         fixtureList.querySelectorAll('.ms-fixture-item').forEach(function (item) {
           item.classList.remove('selected')
@@ -181,6 +183,60 @@
     document.getElementById('ms-score-matrix').innerHTML = header + body
   }
 
+
+  function renderH2H(h2h, ht, at) {
+    var section = document.getElementById('ms-h2h-section')
+    if (!h2h) {
+      section.style.display = 'none'
+      return
+    }
+
+    document.getElementById('ms-h2h-total').textContent    = h2h.total_matches + ' matches played'
+
+    var total     = h2h.total_matches
+    var homePct   = total > 0 ? (h2h.home_wins / total * 100).toFixed(1) : 0
+    var drawPct   = total > 0 ? (h2h.draws      / total * 100).toFixed(1) : 0
+    var awayPct   = total > 0 ? (h2h.away_wins  / total * 100).toFixed(1) : 0
+
+    document.getElementById('ms-h2h-bar-home').style.width = homePct + '%'
+    document.getElementById('ms-h2h-bar-draw').style.width = drawPct + '%'
+    document.getElementById('ms-h2h-bar-away').style.width = awayPct + '%'
+
+    document.getElementById('ms-h2h-label-home').textContent = ht    + ' ' + homePct + '%'
+    document.getElementById('ms-h2h-label-draw').textContent = 'Draw ' + drawPct + '%'
+    document.getElementById('ms-h2h-label-away').textContent = awayPct + '% ' + at
+
+    document.getElementById('ms-h2h-hw').textContent       = h2h.home_wins
+    document.getElementById('ms-h2h-draws').textContent    = h2h.draws
+    document.getElementById('ms-h2h-aw').textContent       = h2h.away_wins
+    document.getElementById('ms-h2h-hg').textContent       = h2h.home_avg_goals
+    document.getElementById('ms-h2h-ag').textContent       = h2h.away_avg_goals
+    document.getElementById('ms-h2h-hcs').textContent      = h2h.home_cs_pct + '%'
+    document.getElementById('ms-h2h-acs').textContent      = h2h.away_cs_pct + '%'
+
+    document.getElementById('ms-h2h-hw-label').textContent  = ht + ' Wins'
+    document.getElementById('ms-h2h-aw-label').textContent  = at + ' Wins'
+    document.getElementById('ms-h2h-hg-label').textContent  = ht + ' Avg Goals'
+    document.getElementById('ms-h2h-ag-label').textContent  = at + ' Avg Goals'
+    document.getElementById('ms-h2h-hcs-label').textContent = ht + ' Clean Sheets'
+    document.getElementById('ms-h2h-acs-label').textContent = at + ' Clean Sheets'
+
+    var rows = h2h.last_5.map(function (m) {
+      return (
+        '<tr>' +
+        '<td class="ms-h2h-date">'  + escapeHtml(m.match_date)  + '</td>' +
+        '<td class="ms-h2h-home">'  + escapeHtml(m.home_team)   + '</td>' +
+        '<td class="ms-h2h-score">' + m.home_goals + ' - ' + m.away_goals + '</td>' +
+        '<td class="ms-h2h-away">'  + escapeHtml(m.away_team)   + '</td>' +
+        '</tr>'
+      )
+    }).join('')
+
+    document.getElementById('ms-h2h-results-body').innerHTML = rows
+    section.style.display = ''
+  }
+
+
   function renderResults(data) {
     var ht = data.home_team
     var at = data.away_team
@@ -215,6 +271,8 @@
 
     renderScoreMatrix(data.goal_matrix_pct)
 
+    renderH2H(data.h2h, ht, at)
+
     resultsSec.style.display = ''
   }
 
@@ -243,6 +301,7 @@
     params.set('away_team',     selectedFixture.away_team)
     params.set('matchweek',     selectedFixture.matchweek)
     params.set('n_simulations', n)
+    params.set('match_date', selectedFixture.match_date || '')
 
     errorBanner.style.display  = 'none'
     resultsSec.style.display   = 'none'

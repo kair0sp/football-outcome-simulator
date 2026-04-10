@@ -9,7 +9,7 @@ from .forms import RegisterForm
 from main.services.scenario_service import stream_scenario, stream_first_occurrence, stream_season_simulation
 from main.services.simulation_engine import match_simulation
 from main.services.data_service import (load_season_fixtures, load_snapshots, get_season_teams, 
-                                        get_match_features, get_season_fixtures_grouped,
+                                        get_match_features, get_season_fixtures_grouped, get_head_to_head
                                         )
 
 
@@ -98,6 +98,7 @@ def match_simulation_stream_view(request):
             season_name = request.GET.get('season', '').strip()
             home_team   = request.GET.get('home_team', '').strip()
             away_team   = request.GET.get('away_team', '').strip()
+            match_date_str = request.GET.get('match_date', '').strip()
 
             try:
                 matchweek     = int(request.GET.get('matchweek', 1))
@@ -129,6 +130,16 @@ def match_simulation_stream_view(request):
 
             yield _sse_event('status', {'message': 'Loading features...'})
 
+            # h2h is none if no previous meetings exist between these teams
+            h2h = None
+            if match_date_str:
+                try:
+                    from datetime import date
+                    before_date = date.fromisoformat(match_date_str[:10])
+                    h2h = get_head_to_head(home_team, away_team, before_date)
+                except (ValueError, TypeError):
+                    pass
+
             # returns None for early matchweeks where rolling window cannot be filled
             # match_simulation falls back to pure poisson in that case
             match_features = get_match_features(season_name, home_team, away_team, matchweek)
@@ -158,6 +169,7 @@ def match_simulation_stream_view(request):
                 'home_clean_sheet_pct': result['home_clean_sheet_pct'],
                 'away_clean_sheet_pct': result['away_clean_sheet_pct'],
                 'goal_matrix_pct':      goal_matrix_pct,
+                'h2h':                  h2h,
             })
 
         except Exception as e:
