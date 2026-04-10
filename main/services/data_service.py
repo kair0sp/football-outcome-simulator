@@ -489,3 +489,57 @@ def get_head_to_head(home_team, away_team, before_date):
         'away_cs_pct':      round(away_cs / total * 100, 1),
         'last_5':           last_5,
     }
+
+
+# computes real league standings up to a given matchweek in a season
+def get_standings_at_matchweek(season_name, from_matchweek):
+    if from_matchweek <= 1:
+        return {}
+
+    df = load_season_fixtures(season_name)
+    if df.empty:
+        return {}
+
+    played = df[
+        (df['matchweek'] < from_matchweek) &
+        (df['home_goals'].notna()) &
+        (df['away_goals'].notna())
+    ]
+
+    if played.empty:
+        return {}
+
+    teams = sorted(set(df['home_team']) | set(df['away_team']))
+    standings = {
+        t: {'pts': 0, 'gf': 0, 'ga': 0, 'wins': 0, 'draws': 0, 'losses': 0, 'played': 0}
+        for t in teams
+    }
+
+    for _, row in played.iterrows():
+        ht = row['home_team']
+        at = row['away_team']
+        hg = int(row['home_goals'])
+        ag = int(row['away_goals'])
+
+        standings[ht]['gf']     += hg
+        standings[ht]['ga']     += ag
+        standings[at]['gf']     += ag
+        standings[at]['ga']     += hg
+        standings[ht]['played'] += 1
+        standings[at]['played'] += 1
+
+        if hg > ag:
+            standings[ht]['pts']    += 3
+            standings[ht]['wins']   += 1
+            standings[at]['losses'] += 1
+        elif hg == ag:
+            standings[ht]['pts']   += 1
+            standings[at]['pts']   += 1
+            standings[ht]['draws'] += 1
+            standings[at]['draws'] += 1
+        else:
+            standings[at]['pts']    += 3
+            standings[at]['wins']   += 1
+            standings[ht]['losses'] += 1
+
+    return standings

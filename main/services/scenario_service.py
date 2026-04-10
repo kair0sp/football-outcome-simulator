@@ -653,7 +653,7 @@ SEASON SIMULATION STREAMING
 _SEASON_SIM_BATCH = 500
 
 
-def stream_season_simulation(season_fixtures, snapshots, n_simulations, season_start_year, points_deductions=None):
+def stream_season_simulation(season_fixtures, snapshots, n_simulations, season_start_year, points_deductions=None, seed_standings=None):
     if n_simulations < 1:
         raise ValueError('n_simulations must be at least 1.')
     if not season_fixtures:
@@ -691,12 +691,20 @@ def stream_season_simulation(season_fixtures, snapshots, n_simulations, season_s
             home_goals_all = _COORDS_ARRAY[indices, 0]
             away_goals_all = _COORDS_ARRAY[indices, 1]
 
-            pts    = {t: 0 for t in teams}
-            gf     = {t: 0 for t in teams}
-            ga     = {t: 0 for t in teams}
-            wins   = {t: 0 for t in teams}
-            draws  = {t: 0 for t in teams}
-            losses = {t: 0 for t in teams}
+            if seed_standings:
+                pts    = {t: seed_standings.get(t, {}).get('pts', 0) for t in teams}
+                gf     = {t: seed_standings.get(t, {}).get('gf', 0) for t in teams}
+                ga     = {t: seed_standings.get(t, {}).get('ga', 0) for t in teams}
+                wins   = {t: seed_standings.get(t, {}).get('wins', 0) for t in teams}
+                draws  = {t: seed_standings.get(t, {}).get('draws', 0) for t in teams}
+                losses = {t: seed_standings.get(t, {}).get('losses', 0) for t in teams}
+            else:
+                pts    = {t: 0 for t in teams}
+                gf     = {t: 0 for t in teams}
+                ga     = {t: 0 for t in teams}
+                wins   = {t: 0 for t in teams}
+                draws  = {t: 0 for t in teams}
+                losses = {t: 0 for t in teams}
 
             if points_deductions:
                 for team, ded in points_deductions.items():

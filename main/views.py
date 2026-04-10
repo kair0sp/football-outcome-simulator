@@ -9,7 +9,8 @@ from .forms import RegisterForm
 from main.services.scenario_service import stream_scenario, stream_first_occurrence, stream_season_simulation
 from main.services.simulation_engine import match_simulation
 from main.services.data_service import (load_season_fixtures, load_snapshots, get_season_teams, 
-                                        get_match_features, get_season_fixtures_grouped, get_head_to_head
+                                        get_match_features, get_season_fixtures_grouped, get_head_to_head, 
+                                        get_standings_at_matchweek
                                         )
 
 
@@ -336,8 +337,10 @@ def scenario_explorer_stream_view(request):
 @login_required
 def season_simulation(request):
     seasons = [f'{y}/{str(y + 1)[2:]}' for y in range(2024, 2002, -1)]
+    matchweeks = list(range(1, 38))
     return render(request, 'main/season_simulation.html', {
         'seasons':         seasons,
+        'matchweeks':      matchweeks,
         'max_simulations': MAX_SIMULATIONS,
     })
 
@@ -345,7 +348,8 @@ def season_simulation(request):
 @login_required
 @require_GET
 def season_simulation_stream(request):
-    season_str = request.GET.get('season', '')
+    season_str     = request.GET.get('season', '')
+    from_matchweek = int(request.GET.get('from_matchweek', 1))
 
     try:
         n_simulations = int(request.GET.get('n_simulations', 10000))
@@ -369,15 +373,25 @@ def season_simulation_stream(request):
             if fixture_df.empty:
                 yield _sse_event('scenario_error', {'message': f'No fixtures found for {season_str}.'})
                 return
-            fixtures = fixture_df[['home_team', 'away_team', 'matchweek']].to_dict('records')
+
+            all_fixtures       = fixture_df[['home_team', 'away_team', 'matchweek']].to_dict('records')
+            remaining_fixtures = [f for f in all_fixtures if f['matchweek'] >= from_matchweek]
+
+            if not remaining_fixtures:
+                yield _sse_event('scenario_error', {'message': 'No remaining fixtures for the selected matchweek.'})
+                return
 
             yield _sse_event('status', {'message': 'Loading parameters...'})
             snapshots = load_snapshots(season_str)
 
+            # compute seed standings from real results
+            seed_standings = get_standings_at_matchweek(season_str, from_matchweek) if from_matchweek > 1 else None
+
             yield _sse_event('status', {'message': 'Simulating...'})
 
             for completed, result in stream_season_simulation(
-                fixtures, snapshots, n_simulations, season_start_year
+                remaining_fixtures, snapshots, n_simulations, season_start_year,
+                seed_standings=seed_standings
             ):
                 if result is None:
                     yield _sse_event('progress', {'attempted': completed, 'total': n_simulations})
@@ -388,7 +402,7 @@ def season_simulation_stream(request):
             yield _sse_event('scenario_error', {'message': str(e)})
 
     response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
-    response['Cache-Control']    = 'no-cache'
+    response['Cache-Control']     = 'no-cache'
     response['X-Accel-Buffering'] = 'no'
     return response
 
@@ -490,3 +504,32 @@ def get_season_fixtures_view(request):
     if not season_name:
         return JsonResponse({'fixtures': {}})
     return JsonResponse({'fixtures': get_season_fixtures_grouped(season_name)})
+
+
+@login_required
+@require_GET
+def get_standings_view(request):
+    season_name    = request.GET.get('season', '').strip()
+    from_matchweek = int(request.GET.get('from_matchweek', 1))
+    if not season_name or from_matchweek <= 1:
+        return JsonResponse({'standings': []})
+    standings_dict = get_standings_at_matchweek(season_name, from_matchweek)
+    sorted_table = sorted(
+        [
+            {
+                'team':    t,
+                'played':  s['played'],
+                'wins':    s['wins'],
+                'draws':   s['draws'],
+                'losses':  s['losses'],
+                'gf':      s['gf'],
+                'ga':      s['ga'],
+                'gd':      s['gf'] - s['ga'],
+                'pts':     s['pts'],
+            }
+            for t, s in standings_dict.items()
+        ],
+        key=lambda r: (r['pts'], r['gd'], r['gf']),
+        reverse=True
+    )
+    return JsonResponse({'standings': sorted_table})

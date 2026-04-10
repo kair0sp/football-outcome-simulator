@@ -32,4 +32,5 @@ urlpatterns = [
 
     path("get-season-teams/", views.get_season_teams_view, name="get_season_teams"),
     path("get-season-fixtures/", views.get_season_fixtures_view, name="get_season_fixtures"),
+    path("get-season-standings/", views.get_standings_view, name="get_season_standings"),
 ]

@@ -11,6 +11,7 @@
 {% block content %}
 <div id="ss-container" class="scenario-container"
   data-stream-url="{% url 'main:season_simulation_stream' %}"
+  data-standings-url="{% url 'main:get_season_standings' %}"
   data-max-simulations="{{ max_simulations }}">
 
   <h1>Season Simulation</h1>
@@ -30,15 +31,50 @@
         </select>
       </div>
       <div class="form-group">
-        <label class="field-label" for="ss-n-simulations">Simulations (max {{ max_simulations|floatformat:"0" }})</label>
-        <input type="number" id="ss-n-simulations" class="form-control"
-          min="1" max="{{ max_simulations }}" value="10000">
+        <label class="field-label" for="ss-from-matchweek">Simulate From</label>
+        <select id="ss-from-matchweek" class="form-control">
+          <option value="1">Full Season</option>
+          {% for mw in matchweeks %}
+          <option value="{{ mw|add:'1' }}">After Matchweek {{ mw }}</option>
+          {% endfor %}
+        </select>
       </div>
+    </div>
+    <div class="form-group">
+      <label class="field-label" for="ss-n-simulations">Simulations (max {{ max_simulations|floatformat:"0" }})</label>
+      <input type="number" id="ss-n-simulations" class="form-control"
+        min="1" max="{{ max_simulations }}" value="10000">
     </div>
     <button type="submit" id="ss-run-btn" class="btn-run">Run Simulation</button>
   </form>
 
   <div id="ss-error-banner" class="error-banner" style="display:none"></div>
+
+  <div id="ss-standings-section" style="display:none">
+    <div class="result-block">
+      <h2 class="result-block-title">Current Standings</h2>
+      <p class="results-description" id="ss-standings-description"></p>
+      <div class="table-scroll">
+        <table class="league-table">
+          <thead>
+            <tr>
+              <th>Pos</th>
+              <th>Team</th>
+              <th>P</th>
+              <th>W</th>
+              <th>D</th>
+              <th>L</th>
+              <th>GF</th>
+              <th>GA</th>
+              <th>GD</th>
+              <th>Pts</th>
+            </tr>
+          </thead>
+          <tbody id="ss-standings-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 
   <div id="ss-progress-section" class="progress-section" style="display:none">
     <p id="ss-status-msg" class="progress-status"></p>

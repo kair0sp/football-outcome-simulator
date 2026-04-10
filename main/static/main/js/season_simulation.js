@@ -5,6 +5,7 @@
 
   var streamUrl      = container.dataset.streamUrl
   var MAX_SIMS       = parseInt(container.dataset.maxSimulations)
+  var standingsUrl   = container.dataset.standingsUrl
 
   // dom references
   var form           = document.getElementById('ss-form')
@@ -21,6 +22,10 @@
   var matrixTable    = document.getElementById('ss-matrix-table')
   var teamSelector   = document.getElementById('ss-team-selector')
   var eclTh          = document.getElementById('ss-ecl-th')
+  var standingsSec   = document.getElementById('ss-standings-section')
+  var standingsDesc  = document.getElementById('ss-standings-description')
+  var standingsTbody = document.getElementById('ss-standings-tbody')
+  var fromMwSelect   = document.getElementById('ss-from-matchweek')
 
   var activeSource   = null
   var pointsChart    = null
@@ -58,8 +63,7 @@
     errorBanner.style.display = ''
   }
 
-
-    // avg league table
+  // avg league table
   function renderAvgTable(avgTable, eclEligible) {
     var nTeams = avgTable.length
     avgTbody.innerHTML = avgTable.map(function (row, idx) {
@@ -91,8 +95,7 @@
     return ''
   }
 
-
-   // qualification probabilities table
+  // qualification probabilities table
   function renderQualTable(probabilities, avgTable, eclEligible) {
     // show or hide the uecl column depending on the season
     eclTh.style.display = eclEligible ? '' : 'none'
@@ -117,13 +120,13 @@
   // renders a single probability cell with colour intensity scaling with the value
   function qualCell(pct, colorClass) {
     if (pct < 0.01) {
-        return '<td class="qual-cell-dim">0%</td>'
+      return '<td class="qual-cell-dim">0%</td>'
     }
     var display = pct < 0.05 ? '<0.1%' : pct.toFixed(1) + '%'
     return (
-        '<td class="' + colorClass + '" style="font-variant-numeric:tabular-nums">' +
-        display +
-        '</td>'
+      '<td class="' + colorClass + '" style="font-variant-numeric:tabular-nums">' +
+      display +
+      '</td>'
     )
   }
 
@@ -178,7 +181,6 @@
     )
   }
 
-
   /*
    * points distribution chart
    * checkbox grid lets the user add/remove teams from the line chart
@@ -232,8 +234,8 @@
     var sortedPts = Object.keys(allPts).map(Number).sort(function (a, b) { return a - b })
 
     var datasets = selectedTeams.map(function (team) {
-      var teamDist = distribution[team] || {}
-      var color    = colorForTeam(team)
+      var teamDist   = distribution[team] || {}
+      var color      = colorForTeam(team)
       var dataPoints = sortedPts.map(function (p) {
         return { x: p, y: teamDist[String(p)] || 0 }
       })
@@ -307,8 +309,56 @@
     })
   }
 
+  // renders the real standings table before the simulation matchweek
+  function renderSeedTable(standings, season, fromMw) {
+    if (!standings || standings.length === 0) {
+      standingsSec.style.display = 'none'
+      return
+    }
 
-// form submission opens the sse connection and handles all incoming events
+    var nTeams = standings.length
+    standingsDesc.textContent = (
+      'Real standings after matchweek ' + (fromMw - 1) + ' of the ' + season + ' season.'
+    )
+
+    standingsTbody.innerHTML = standings.map(function (row, idx) {
+      var pos  = idx + 1
+      var zone = getZoneClass(pos, nTeams, false)
+      return (
+        '<tr class="' + zone + '">' +
+        '<td class="tbl-cell-sm">' + pos + '</td>' +
+        '<td>' + escapeHtml(row.team) + '</td>' +
+        '<td class="tbl-cell-sm">' + row.played + '</td>' +
+        '<td class="tbl-cell-sm">' + row.wins + '</td>' +
+        '<td class="tbl-cell-sm">' + row.draws + '</td>' +
+        '<td class="tbl-cell-sm">' + row.losses + '</td>' +
+        '<td class="tbl-cell-sm">' + row.gf + '</td>' +
+        '<td class="tbl-cell-sm">' + row.ga + '</td>' +
+        '<td class="tbl-cell-sm">' + row.gd + '</td>' +
+        '<td class="tbl-cell-sm tbl-pts">' + row.pts + '</td>' +
+        '</tr>'
+      )
+    }).join('')
+
+    standingsSec.style.display = ''
+  }
+
+  function loadStandings() {
+    var fromMw = parseInt(fromMwSelect.value)
+    var season = document.getElementById('ss-season').value
+
+    if (fromMw <= 1) {
+      standingsSec.style.display = 'none'
+      return
+    }
+
+    fetch(standingsUrl + '?season=' + encodeURIComponent(season) + '&from_matchweek=' + fromMw)
+      .then(function (res) { return res.json() })
+      .then(function (data) { renderSeedTable(data.standings, season, fromMw) })
+      .catch(function () { standingsSec.style.display = 'none' })
+  }
+
+  // form submission opens the sse connection and handles all incoming events
   form.addEventListener('submit', function (e) {
     e.preventDefault()
 
@@ -324,8 +374,9 @@
     }
 
     var params = new URLSearchParams()
-    params.set('season',        document.getElementById('ss-season').value)
-    params.set('n_simulations', n)
+    params.set('season',          document.getElementById('ss-season').value)
+    params.set('n_simulations',   n)
+    params.set('from_matchweek',  fromMwSelect.value)
 
     // reset ui state
     errorBanner.style.display   = 'none'
@@ -365,13 +416,14 @@
       simCounter.textContent   = data.n_simulations.toLocaleString() + ' simulations'
 
       var season      = document.getElementById('ss-season').value
+      var fromMw      = parseInt(fromMwSelect.value)
       var eclEligible = data.ecl_eligible
       teamsData       = data.teams
       chartData       = data.points_distribution
 
-      resultsDesc.textContent = (
-        data.n_simulations.toLocaleString() + ' simulations of the ' + season + ' season'
-      )
+      resultsDesc.textContent = fromMw > 1
+        ? data.n_simulations.toLocaleString() + ' simulations of the ' + season + ' season from matchweek ' + fromMw
+        : data.n_simulations.toLocaleString() + ' simulations of the ' + season + ' season'
 
       renderAvgTable(data.avg_table, eclEligible)
       renderQualTable(data.probabilities, data.avg_table, eclEligible)
@@ -405,4 +457,11 @@
     }
   })
 
-})()
+  fromMwSelect.addEventListener('change', loadStandings)
+
+  document.getElementById('ss-season').addEventListener('change', function () {
+    standingsSec.style.display = 'none'
+    loadStandings()
+  })
+
+}())
