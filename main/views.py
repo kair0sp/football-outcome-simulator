@@ -6,12 +6,14 @@ from django.contrib.auth.decorators import login_required
 from django.http import StreamingHttpResponse, JsonResponse
 from django.views.decorators.http import require_GET
 from .forms import RegisterForm
-from main.services.scenario_service import stream_scenario, stream_first_occurrence, stream_season_simulation
 from main.services.simulation_engine import match_simulation
 from main.services.data_service import (load_season_fixtures, load_snapshots, get_season_teams, 
                                         get_match_features, get_season_fixtures_grouped, get_head_to_head, 
                                         get_standings_at_matchweek
                                         )
+from main.services.scenario_service import (stream_scenario, stream_first_occurrence, stream_season_simulation, 
+                                            check_condition_already_met, check_condition_impossible
+                                            )
 
 
 MAX_SIMULATIONS = 1_000_000
@@ -184,80 +186,24 @@ def match_simulation_stream_view(request):
 
 @login_required
 def probability_explorer_view(request):
-    seasons = [f'{y}/{str(y + 1)[2:]}' for y in range(2024, 2002, -1)]
+    seasons    = [f'{y}/{str(y + 1)[2:]}' for y in range(2024, 2002, -1)]
+    matchweeks = list(range(1, 38))
     return render(request, "main/probability_explorer.html", {
-        'seasons': seasons,
-        # the value the user actuall submits into the form
+        'seasons':         seasons,
+        'matchweeks':      matchweeks,
         'max_simulations': MAX_SIMULATIONS,
     })
 
 
 @login_required
-@require_GET
-def probability_explorer_stream_view(request):
-    def event_stream():
-        try:
-            season_name   = request.GET.get('season', '').strip()
-            scenario_type = request.GET.get('scenario_type', '').strip()
-
-            try:
-                n_simulations = int(request.GET.get('n_simulations', '1000'))
-            except ValueError:
-                yield _sse_event('scenario_error', {'message': 'Invalid number of simulations.'})
-                return
-
-            if not (1 <= n_simulations <= MAX_SIMULATIONS):
-                yield _sse_event('scenario_error', {'message': f'Simulations must be between 1 and {MAX_SIMULATIONS:,}.'})
-                return
-
-            if not season_name:
-                yield _sse_event('scenario_error', {'message': 'No season selected.'})
-                return
-
-            try:
-                scenario_params = _parse_scenario_params(request.GET, scenario_type)
-            except (ValueError, TypeError) as e:
-                yield _sse_event('scenario_error', {'message': f'Invalid parameters: {e}'})
-                return
-
-            yield _sse_event('status', {'message': 'Computing model parameters...'})
-
-            snapshots = load_snapshots(season_name)
-
-            fixture_df = load_season_fixtures(season_name)
-            if fixture_df.empty:
-                yield _sse_event('scenario_error', {'message': f'No fixtures found for {season_name}.'})
-                return
-
-            fixtures = fixture_df[['home_team', 'away_team', 'matchweek']].to_dict('records')
-
-            yield _sse_event('status', {'message': 'Running simulations...'})
-
-            for completed, table in stream_scenario(fixtures, snapshots, n_simulations, scenario_type, scenario_params):
-                is_final   = completed >= n_simulations
-                event_type = 'complete' if is_final else 'progress'
-                yield _sse_event(event_type, {
-                    'completed': completed,
-                    'total':     n_simulations,
-                    'table':     table,
-                })
-
-        except Exception as e:
-            yield _sse_event('scenario_error', {'message': str(e)})
-
-    response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
-    response['Cache-Control']     = 'no-cache'
-    response['X-Accel-Buffering'] = 'no'
-    return response
-
-
-@login_required
 def scenario_explorer_view(request):
-    seasons = [f'{y}/{str(y + 1)[2:]}' for y in range(2024, 2002, -1)]
-    teams = get_season_teams(seasons[0])
+    seasons    = [f'{y}/{str(y + 1)[2:]}' for y in range(2024, 2002, -1)]
+    teams      = get_season_teams(seasons[0])
+    matchweeks = list(range(1, 38))
     return render(request, "main/scenario_explorer.html", {
         'seasons':         seasons,
         'teams':           teams,
+        'matchweeks':      matchweeks,
         'max_simulations': MAX_SIMULATIONS,
     })
 
@@ -267,8 +213,9 @@ def scenario_explorer_view(request):
 def scenario_explorer_stream_view(request):
     def event_stream():
         try:
-            season_name   = request.GET.get('season', '').strip()
-            scenario_type = request.GET.get('scenario_type', '').strip()
+            season_name    = request.GET.get('season', '').strip()
+            scenario_type  = request.GET.get('scenario_type', '').strip()
+            from_matchweek = int(request.GET.get('from_matchweek', 1))
 
             try:
                 max_simulations = int(request.GET.get('max_simulations', '100000'))
@@ -292,38 +239,123 @@ def scenario_explorer_stream_view(request):
 
             yield _sse_event('status', {'message': 'Loading model parameters...'})
 
-            snapshots = load_snapshots(season_name)
-
+            snapshots  = load_snapshots(season_name)
             fixture_df = load_season_fixtures(season_name)
             if fixture_df.empty:
                 yield _sse_event('scenario_error', {'message': f'No fixtures found for {season_name}.'})
                 return
 
-            fixtures = fixture_df[['home_team', 'away_team', 'matchweek']].to_dict('records')
+            all_fixtures       = fixture_df[['home_team', 'away_team', 'matchweek']].to_dict('records')
+            remaining_fixtures = [f for f in all_fixtures if f['matchweek'] >= from_matchweek]
+
+            if not remaining_fixtures:
+                yield _sse_event('scenario_error', {'message': 'No remaining fixtures for the selected matchweek.'})
+                return
+
+            seed_standings = get_standings_at_matchweek(season_name, from_matchweek) if from_matchweek > 1 else None
+
+            # check if the condition is trivially satisfied by real standings before simulating
+            if seed_standings and from_matchweek > 1:
+                n_teams = len(set(f['home_team'] for f in all_fixtures) | set(f['away_team'] for f in all_fixtures))
+                if check_condition_already_met(scenario_type, scenario_params, seed_standings, n_teams):
+                    yield _sse_event('scenario_error', {
+                        'message': 'This condition is already satisfied by the real standings at matchweek ' + str(from_matchweek - 1) + '. Choose a stricter condition or an earlier matchweek.'
+                    })
+                    return
+
+                # checks if a condition is impossible to satisfy given the real league standings at that point
+                if check_condition_impossible(scenario_type, scenario_params, seed_standings, remaining_fixtures):
+                    yield _sse_event('scenario_error', {
+                        'message': 'This condition is impossible to satisfy from matchweek ' + str(from_matchweek - 1) + ' given the real standings. Choose a different condition or an earlier matchweek.'
+                    })
+                    return
 
             yield _sse_event('status', {'message': 'Searching for scenario...'})
 
-            for attempted, result in stream_first_occurrence(fixtures, snapshots, scenario_type, scenario_params, max_simulations):
+            for attempted, result in stream_first_occurrence(remaining_fixtures, snapshots, scenario_type, scenario_params, max_simulations, seed_standings=seed_standings):
                 if result is not None:
-                    # condition was met - send the full result
                     yield _sse_event('complete', {
-                        'simulations_taken':  attempted,
-                        'final_table':        result['final_table'],
-                        'fixtures':           result['fixtures'],
-                        'matchweek_tables':   result['matchweek_tables'],
+                        'simulations_taken': attempted,
+                        'final_table':       result['final_table'],
+                        'fixtures':          result['fixtures'],
+                        'matchweek_tables':  result['matchweek_tables'],
                     })
                 else:
                     if attempted >= max_simulations:
-                        # cap reached without condition being met
                         yield _sse_event('not_found', {
                             'message': f'Condition not met within {max_simulations:,} simulations.'
                         })
                     else:
-                        # progress update
                         yield _sse_event('progress', {
                             'attempted': attempted,
                             'total':     max_simulations,
                         })
+
+        except Exception as e:
+            yield _sse_event('scenario_error', {'message': str(e)})
+
+    response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
+    response['Cache-Control']     = 'no-cache'
+    response['X-Accel-Buffering'] = 'no'
+    return response
+
+
+@login_required
+@require_GET
+def probability_explorer_stream_view(request):
+    def event_stream():
+        try:
+            season_name    = request.GET.get('season', '').strip()
+            scenario_type  = request.GET.get('scenario_type', '').strip()
+            from_matchweek = int(request.GET.get('from_matchweek', 1))
+
+            try:
+                n_simulations = int(request.GET.get('n_simulations', '1000'))
+            except ValueError:
+                yield _sse_event('scenario_error', {'message': 'Invalid number of simulations.'})
+                return
+
+            if not (1 <= n_simulations <= MAX_SIMULATIONS):
+                yield _sse_event('scenario_error', {'message': f'Simulations must be between 1 and {MAX_SIMULATIONS:,}.'})
+                return
+
+            if not season_name:
+                yield _sse_event('scenario_error', {'message': 'No season selected.'})
+                return
+
+            try:
+                scenario_params = _parse_scenario_params(request.GET, scenario_type)
+            except (ValueError, TypeError) as e:
+                yield _sse_event('scenario_error', {'message': f'Invalid parameters: {e}'})
+                return
+
+            yield _sse_event('status', {'message': 'Computing model parameters...'})
+
+            snapshots  = load_snapshots(season_name)
+            fixture_df = load_season_fixtures(season_name)
+            if fixture_df.empty:
+                yield _sse_event('scenario_error', {'message': f'No fixtures found for {season_name}.'})
+                return
+
+            all_fixtures       = fixture_df[['home_team', 'away_team', 'matchweek']].to_dict('records')
+            remaining_fixtures = [f for f in all_fixtures if f['matchweek'] >= from_matchweek]
+
+            if not remaining_fixtures:
+                yield _sse_event('scenario_error', {'message': 'No remaining fixtures for the selected matchweek.'})
+                return
+
+            seed_standings = get_standings_at_matchweek(season_name, from_matchweek) if from_matchweek > 1 else None
+
+            yield _sse_event('status', {'message': 'Running simulations...'})
+
+            for completed, table in stream_scenario(remaining_fixtures, snapshots, n_simulations, scenario_type, scenario_params, seed_standings=seed_standings):
+                is_final   = completed >= n_simulations
+                event_type = 'complete' if is_final else 'progress'
+                yield _sse_event(event_type, {
+                    'completed': completed,
+                    'total':     n_simulations,
+                    'table':     table,
+                })
 
         except Exception as e:
             yield _sse_event('scenario_error', {'message': str(e)})

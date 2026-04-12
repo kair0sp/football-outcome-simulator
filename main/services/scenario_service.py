@@ -101,13 +101,44 @@ def _build_table_rows(teams, pts, gf, ga, wins, draws, losses):
     ]
 
 
+
+# initialises per simulation accumulators and tracks league table stats for if the user
+# wants to start the simulation mid season
+def _init_standings(teams, seed_standings=None):
+    if seed_standings:
+        return (
+            {t: seed_standings.get(t, {}).get('pts', 0)    for t in teams},
+            {t: seed_standings.get(t, {}).get('gf', 0)     for t in teams},
+            {t: seed_standings.get(t, {}).get('ga', 0)     for t in teams},
+            {t: seed_standings.get(t, {}).get('wins', 0)   for t in teams},
+            {t: seed_standings.get(t, {}).get('draws', 0)  for t in teams},
+            {t: seed_standings.get(t, {}).get('losses', 0) for t in teams},
+        )
+    return (
+        {t: 0 for t in teams},
+        {t: 0 for t in teams},
+        {t: 0 for t in teams},
+        {t: 0 for t in teams},
+        {t: 0 for t in teams},
+        {t: 0 for t in teams},
+    )
+
+
+# used to apply points deductions to a team chosen by the user
+def _apply_points_deductions(pts, points_deductions):
+    if points_deductions:
+        for team, deduction in points_deductions.items():
+            if team in pts:
+                pts[team] -= int(deduction)
+
+
 """
 PROBABILITY EXPLORER
 """
 
 
 # runs n seasons and collects per-team raw data for the probability explorer
-def _run_batch(teams, season_fixtures, fixture_distributions, n, points_deductions=None):
+def _run_batch(teams, season_fixtures, fixture_distributions, n, points_deductions=None, seed_standings=None):
     raw = {
         t: {
             'positions':     [],
@@ -120,15 +151,11 @@ def _run_batch(teams, season_fixtures, fixture_distributions, n, points_deductio
     }
 
     for _ in range(n):
-        pts        = {t: 0 for t in teams}
-        gf         = {t: 0 for t in teams}
-        ga         = {t: 0 for t in teams}
+        # uses real league standings from the matchweek the user chooses
+        pts, gf, ga, _, _, _ = _init_standings(teams, seed_standings)
         result_seq = {t: [] for t in teams}
 
-        if points_deductions:
-            for team, deduction in points_deductions.items():
-                if team in pts:
-                    pts[team] -= int(deduction)
+        _apply_points_deductions(pts, points_deductions)
 
         for fixture in season_fixtures:
             ht  = fixture['home_team']
@@ -264,17 +291,17 @@ def validate_scenario_params(scenario_type, scenario_params):
 
 
 # runs n simulations in batches and yields a live results table after each batch
-def stream_scenario(season_fixtures, snapshots, n_simulations, scenario_type, scenario_params, points_deductions=None):
+def stream_scenario(season_fixtures, snapshots, n_simulations, scenario_type, scenario_params, points_deductions=None, seed_standings=None):
     validate_scenario_params(scenario_type, scenario_params)
 
-    teams, fixture_distributions = season_fixtures, snapshots
+    teams, fixture_distributions = _prepare_simulation(season_fixtures, snapshots)
     counts     = {t: 0 for t in teams}
     completed  = 0
     batch_size = max(100, n_simulations // 25)
 
     while completed < n_simulations:
         current_batch = min(batch_size, n_simulations - completed)
-        batch_raw     = _run_batch(teams, season_fixtures, fixture_distributions, current_batch, points_deductions)
+        batch_raw     = _run_batch(teams, season_fixtures, fixture_distributions, current_batch, points_deductions, seed_standings)
         _accumulate_counts(counts, batch_raw, teams, scenario_type, scenario_params)
         completed    += current_batch
         partial_table = _build_result_table(teams, counts, completed)
@@ -430,6 +457,110 @@ def _check_first_occurrence_condition(scenario_type, scenario_params, final_tabl
     return False
 
 
+# checks if the scenario condition is already satisfied by the seed standings alone
+def check_condition_already_met(scenario_type, scenario_params, seed_standings, n_teams):
+    if not seed_standings:
+        return False
+
+    teams = list(seed_standings.keys())
+    pts    = {t: seed_standings[t]['pts']    for t in teams}
+    gf     = {t: seed_standings[t]['gf']     for t in teams}
+    ga     = {t: seed_standings[t]['ga']     for t in teams}
+    wins   = {t: seed_standings[t]['wins']   for t in teams}
+    draws  = {t: seed_standings[t]['draws']  for t in teams}
+    losses = {t: seed_standings[t]['losses'] for t in teams}
+
+    sorted_teams = sorted(
+        teams,
+        key=lambda t: (pts[t], gf[t] - ga[t], gf[t]),
+        reverse=True
+    )
+    final_table = [
+        {'team': t, 'position': pos + 1}
+        for pos, t in enumerate(sorted_teams)
+    ]
+
+    try:
+        return _check_first_occurrence_condition(
+            scenario_type, scenario_params, final_table,
+            wins, draws, losses, n_teams, pts=pts, gf=gf, ga=ga
+        )
+    except (KeyError, TypeError):
+        return False
+    
+
+# checks if a condition is impossible to meet given the current league standings
+# simulation will not occur if condition is impossible
+def check_condition_impossible(scenario_type, scenario_params, seed_standings, remaining_fixtures):
+    if not seed_standings:
+        return False
+
+    # compute max remaining games per team from remaining fixtures
+    games_left = {}
+    if remaining_fixtures:
+        for f in remaining_fixtures:
+            games_left[f['home_team']] = games_left.get(f['home_team'], 0) + 1
+            games_left[f['away_team']] = games_left.get(f['away_team'], 0) + 1
+
+    if scenario_type == 'team_points':
+        team    = scenario_params['team']
+        current = seed_standings.get(team, {}).get('pts', 0)
+        # max points achievable: current + 3 per remaining game
+        remaining = games_left.get(team, 0)
+        op        = scenario_params['operator']
+        threshold = scenario_params['threshold']
+        if op == 'under':
+            return current >= threshold
+        if op == 'exact':
+            return current > threshold
+        if op == 'over':
+            return current + remaining * 3 <= threshold
+
+    elif scenario_type == 'team_goals':
+        team      = scenario_params['team']
+        data_key  = 'gf' if scenario_params['goal_type'] == 'scored' else 'ga'
+        current   = seed_standings.get(team, {}).get(data_key, 0)
+        op        = scenario_params['operator']
+        threshold = scenario_params['threshold']
+        if op == 'under':
+            return current >= threshold
+        if op == 'exact':
+            return current > threshold
+        if op == 'over':
+            # max goals: use a generous upper bound of 10 per remaining game
+            return current + games_left.get(team, 0) * 10 <= threshold
+
+    elif scenario_type == 'team_record':
+        team      = scenario_params['team']
+        data_key  = scenario_params['record']
+        current   = seed_standings.get(team, {}).get(data_key, 0)
+        op        = scenario_params['operator']
+        threshold = scenario_params['threshold']
+        if op == 'under':
+            return current >= threshold
+        if op == 'exact':
+            return current > threshold
+        if op == 'over':
+            return current + games_left.get(team, 0) <= threshold
+
+    elif scenario_type == 'multi_team_record':
+        data_key  = scenario_params['record']
+        op        = scenario_params['operator']
+        threshold = scenario_params['threshold']
+        if op == 'under' or op == 'exact':
+            return any(
+                seed_standings.get(t, {}).get(data_key, 0) >= threshold
+                for t in scenario_params['teams']
+            )
+        if op == 'over':
+            return any(
+                seed_standings.get(t, {}).get(data_key, 0) + games_left.get(t, 0) <= threshold
+                for t in scenario_params['teams']
+            )
+
+    return False
+
+
 # validates scenario explorer condition parameters before simulation
 def validate_first_occurrence_params(scenario_type, scenario_params):
     if scenario_type == 'team_record':
@@ -485,7 +616,7 @@ def validate_first_occurrence_params(scenario_type, scenario_params):
 
 
 # runs simulations one at a time and yields the first season where the condition is met
-def stream_first_occurrence(season_fixtures, snapshots, scenario_type, scenario_params, max_simulations=100_000, points_deductions=None):
+def stream_first_occurrence(season_fixtures, snapshots, scenario_type, scenario_params, max_simulations=100_000, points_deductions=None, seed_standings=None):
     validate_first_occurrence_params(scenario_type, scenario_params)
 
     teams, ordered_fixtures, cum_prob_matrix, matchweeks, games_per_team = \
@@ -537,17 +668,9 @@ def stream_first_occurrence(season_fixtures, snapshots, scenario_type, scenario_
         away_goals_all = _COORDS_ARRAY[indices, 1]
 
         # initialise per season accumulators
-        pts    = {t: 0 for t in teams}
-        gf     = {t: 0 for t in teams}
-        ga     = {t: 0 for t in teams}
-        wins   = {t: 0 for t in teams}
-        draws  = {t: 0 for t in teams}
-        losses = {t: 0 for t in teams}
+        pts, gf, ga, wins, draws, losses = _init_standings(teams, seed_standings)
 
-        if points_deductions:
-            for team, deduction in points_deductions.items():
-                if team in pts:
-                    pts[team] -= int(deduction)
+        _apply_points_deductions(pts, points_deductions)
 
         games_played     = {t: 0 for t in teams}
         all_fixtures_out = []
@@ -691,20 +814,7 @@ def stream_season_simulation(season_fixtures, snapshots, n_simulations, season_s
             home_goals_all = _COORDS_ARRAY[indices, 0]
             away_goals_all = _COORDS_ARRAY[indices, 1]
 
-            if seed_standings:
-                pts    = {t: seed_standings.get(t, {}).get('pts', 0) for t in teams}
-                gf     = {t: seed_standings.get(t, {}).get('gf', 0) for t in teams}
-                ga     = {t: seed_standings.get(t, {}).get('ga', 0) for t in teams}
-                wins   = {t: seed_standings.get(t, {}).get('wins', 0) for t in teams}
-                draws  = {t: seed_standings.get(t, {}).get('draws', 0) for t in teams}
-                losses = {t: seed_standings.get(t, {}).get('losses', 0) for t in teams}
-            else:
-                pts    = {t: 0 for t in teams}
-                gf     = {t: 0 for t in teams}
-                ga     = {t: 0 for t in teams}
-                wins   = {t: 0 for t in teams}
-                draws  = {t: 0 for t in teams}
-                losses = {t: 0 for t in teams}
+            pts, gf, ga, wins, draws, losses = _init_standings(teams, seed_standings)
 
             if points_deductions:
                 for team, ded in points_deductions.items():

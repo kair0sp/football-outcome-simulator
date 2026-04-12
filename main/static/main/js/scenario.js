@@ -31,6 +31,11 @@
     var resultsSection   = document.getElementById('results-section')
     var resultsDesc      = document.getElementById('results-description')
     var resultsTbody     = document.getElementById('results-tbody')
+    var standingsUrl     = container.dataset.standingsUrl || null
+    var peFromMw         = document.getElementById('pe-from-matchweek')
+    var peStandingsSec   = document.getElementById('pe-standings-section')
+    var peStandingsDesc  = document.getElementById('pe-standings-description')
+    var peStandingsTbody = document.getElementById('pe-standings-tbody')
 
     // stream url and simulation cap injected via data attributes to avoid django template tags in static js
     var streamUrl       = container.dataset.streamUrl
@@ -38,6 +43,7 @@
 
     // tracks the active sse connection so it can be closed if the user reruns before the previous run finishes
     var activeSource = null
+
 
     // shows only the condition fields relevant to the currently selected scenario type
     function updateScenarioFields() {
@@ -47,12 +53,65 @@
       })
     }
 
+
+    function getZoneClass(pos, nTeams) {
+      if (pos === 1)           return 'zone-title'
+      if (pos <= 4)            return 'zone-ucl'
+      if (pos <= 6)            return 'zone-el'
+      if (pos > nTeams - 3)   return 'zone-rel'
+      return ''
+    }
+
+
+    function renderStandingsTable(standings, season, fromMw) {
+      if (!standings || standings.length === 0) {
+        peStandingsSec.style.display = 'none'
+        return
+      }
+      peStandingsDesc.textContent = 'Real standings after matchweek ' + (fromMw - 1) + ' of the ' + season + ' season.'
+      peStandingsTbody.innerHTML  = standings.map(function (row, idx) {
+        var zone = getZoneClass(idx + 1, standings.length)
+        return (
+          '<tr class="' + zone + '">' +
+          '<td>' + (idx + 1) + '</td>' +
+          '<td>' + escapeHtml(row.team) + '</td>' +
+          '<td>' + row.played + '</td>' +
+          '<td>' + row.wins + '</td>' +
+          '<td>' + row.draws + '</td>' +
+          '<td>' + row.losses + '</td>' +
+          '<td>' + row.gf + '</td>' +
+          '<td>' + row.ga + '</td>' +
+          '<td>' + row.gd + '</td>' +
+          '<td><strong>' + row.pts + '</strong></td>' +
+          '</tr>'
+        )
+      }).join('')
+      peStandingsSec.style.display = ''
+    }
+
+
+    function loadStandings() {
+      if (!standingsUrl || !peFromMw || !peStandingsSec) return
+      var fromMw = parseInt(peFromMw.value)
+      var season = document.getElementById('season').value
+      if (fromMw <= 1) {
+        peStandingsSec.style.display = 'none'
+        return
+      }
+      fetch(standingsUrl + '?season=' + encodeURIComponent(season) + '&from_matchweek=' + fromMw)
+        .then(function (res) { return res.json() })
+        .then(function (data) { renderStandingsTable(data.standings, season, fromMw) })
+        .catch(function () { peStandingsSec.style.display = 'none' })
+    }
+
+
     // shows or hides the second threshold input depending on whether the range operator is selected
     function updateRangeFields(operatorEl, threshold2El, andLabelEl) {
       var isRange = operatorEl.value === 'range'
       threshold2El.style.display = isRange ? '' : 'none'
       andLabelEl.style.display   = isRange ? '' : 'none'
     }
+
 
     // event listeners for form field visibility
     scenarioTypeEl.addEventListener('change', updateScenarioFields)
@@ -73,6 +132,15 @@
       )
     })
 
+    if (peFromMw) {
+      peFromMw.addEventListener('change', loadStandings)
+    }
+
+    document.getElementById('season').addEventListener('change', function () {
+      if (peStandingsSec) peStandingsSec.style.display = 'none'
+      loadStandings()
+    })
+
     // collects all relevant form values into a urlsearchparams object to be sent to the stream endpoint
     function collectParams() {
       var type   = scenarioTypeEl.value
@@ -80,6 +148,7 @@
       params.set('season',        document.getElementById('season').value)
       params.set('n_simulations', document.getElementById('n_simulations').value)
       params.set('scenario_type', type)
+      params.set('from_matchweek', peFromMw ? peFromMw.value : '1')
       if (type === 'position') {
         params.set('position_min', document.getElementById('position_min').value)
         params.set('position_max', document.getElementById('position_max').value)
@@ -298,7 +367,6 @@
     var mwLabel         = document.getElementById('se-mw-label')
     var prevBtn         = document.getElementById('se-prev-mw')
     var nextBtn         = document.getElementById('se-next-mw')
-
     var activeSource     = null
     var currentMatchweek = 1
     var currentFixtureMw  = 1
@@ -306,6 +374,11 @@
     var fixturesByMw     = {}
     var nTeams      = 20
     var eclEligible = true
+    var standingsUrl     = container.dataset.standingsUrl || null
+    var seFromMw         = document.getElementById('se-from-matchweek')
+    var seStandingsSec   = document.getElementById('se-standings-section')
+    var seStandingsDesc  = document.getElementById('se-standings-description')
+    var seStandingsTbody = document.getElementById('se-standings-tbody')
 
     // fetches the 20 teams for the selected season and updates all team selectors
     function loadTeamsForSeason(seasonName) {
@@ -368,6 +441,59 @@
       })
     }
 
+
+    function getZoneClass(pos, nTeams, eclEligible) {
+      if (pos === 1)                   return 'zone-title'
+      if (pos <= 4)                    return 'zone-ucl'
+      if (pos <= 6)                    return 'zone-el'
+      if (pos === 7 && eclEligible)    return 'zone-ecl'
+      if (pos >= nTeams - 2)           return 'zone-rel'
+      return ''
+    }
+
+
+    function renderStandingsTable(standings, season, fromMw) {
+      if (!standings || standings.length === 0) {
+        seStandingsSec.style.display = 'none'
+        return
+      }
+      seStandingsDesc.textContent = 'Real standings after matchweek ' + (fromMw - 1) + ' of the ' + season + ' season.'
+      seStandingsTbody.innerHTML  = standings.map(function (row, idx) {
+        var zone = getZoneClass(idx + 1, standings.length, false)
+        return (
+          '<tr class="' + zone + '">' +
+          '<td>' + (idx + 1) + '</td>' +
+          '<td>' + escapeHtml(row.team) + '</td>' +
+          '<td>' + row.played + '</td>' +
+          '<td>' + row.wins + '</td>' +
+          '<td>' + row.draws + '</td>' +
+          '<td>' + row.losses + '</td>' +
+          '<td>' + row.gf + '</td>' +
+          '<td>' + row.ga + '</td>' +
+          '<td>' + row.gd + '</td>' +
+          '<td><strong>' + row.pts + '</strong></td>' +
+          '</tr>'
+        )
+      }).join('')
+      seStandingsSec.style.display = ''
+    }
+
+
+    function loadStandings() {
+      if (!standingsUrl || !seFromMw || !seStandingsSec) return
+      var fromMw = parseInt(seFromMw.value)
+      var season = seasonEl.value
+      if (fromMw <= 1) {
+        seStandingsSec.style.display = 'none'
+        return
+      }
+      fetch(standingsUrl + '?season=' + encodeURIComponent(season) + '&from_matchweek=' + fromMw)
+        .then(function (res) { return res.json() })
+        .then(function (data) { renderStandingsTable(data.standings, season, fromMw) })
+        .catch(function () { seStandingsSec.style.display = 'none' })
+    }
+
+
     // shows or hides the second threshold input depending on whether the range operator is selected
     function updateRangeField(operatorId, threshold2Id, andLabelId) {
       var op     = document.getElementById(operatorId)
@@ -386,6 +512,7 @@
       params.set('season',          seasonEl.value)
       params.set('max_simulations', maxSimsEl.value)
       params.set('scenario_type',   type)
+      params.set('from_matchweek', seFromMw ? seFromMw.value : '1')
 
       if (type === 'team_record') {
         params.set('team',      document.getElementById('tr-team').value)
@@ -442,13 +569,8 @@
 
       tbody.innerHTML = rows.map(function (row) {
         // creates the qulification zones based on league position
-        var zoneClass = ''
-        if (row.position === 1)                     zoneClass = 'zone-title'
-        else if (row.position <= 4)                 zoneClass = 'zone-ucl'
-        else if (row.position <= 6)                 zoneClass = 'zone-el'
-        else if (row.position === 7 && eclEligible) zoneClass = 'zone-ecl'
-        else if (row.position >= nTeams - 2)        zoneClass = 'zone-rel'
-
+        var zoneClass = getZoneClass(row.position, nTeams, eclEligible)
+        
         return (
           '<tr class="' + zoneClass + '">' +
           '<td class="tbl-cell-sm">' + row.position + '</td>' +
@@ -525,7 +647,13 @@
 
     seasonEl.addEventListener('change', function () {
       loadTeamsForSeason(seasonEl.value)
+      if (seStandingsSec) seStandingsSec.style.display = 'none'
+      loadStandings()
     })
+
+    if (seFromMw) {
+      seFromMw.addEventListener('change', loadStandings)
+    }
 
     document.getElementById('tr-operator').addEventListener('change', function () {
       updateRangeField('tr-operator', 'tr-threshold2', 'tr-and-label')

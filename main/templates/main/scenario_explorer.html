@@ -9,7 +9,9 @@
 
 {% block content %}
 <div id="explorer-container" class="scenario-container" data-stream-url="{% url 'main:scenario_explorer_stream' %}"
-    data-teams-url="{% url 'main:get_season_teams' %}" data-max-simulations="{{ max_simulations }}">
+    data-teams-url="{% url 'main:get_season_teams' %}"
+    data-standings-url="{% url 'main:get_season_standings' %}"
+    data-max-simulations="{{ max_simulations }}">
 
     <h1>Scenario Explorer</h1>
     <p class="page-subtitle">
@@ -29,9 +31,19 @@
                 </select>
             </div>
             <div class="form-group">
-                <label class="field-label" for="se-max-simulations">Simulation cap (max {{ max_simulations }})</label>
-                <input type="number" id="se-max-simulations" class="form-control" min="1" max="{{ max_simulations }}" value="10000">
+                <label class="field-label" for="se-from-matchweek">Simulate From</label>
+                <select id="se-from-matchweek" class="form-control">
+                    <option value="1">Full Season (Matchweek 1)</option>
+                    {% for mw in matchweeks %}
+                    <option value="{{ mw|add:'1' }}">After Matchweek {{ mw }}</option>
+                    {% endfor %}
+                </select>
             </div>
+        </div>
+        <div class="form-group">
+            <label class="field-label" for="se-max-simulations">Simulation cap (max {{ max_simulations }})</label>
+            <input type="number" id="se-max-simulations" class="form-control" min="1" max="{{ max_simulations }}"
+                value="10000">
         </div>
 
         <div class="form-group">
@@ -188,6 +200,32 @@
 
     <div id="se-error-banner" class="error-banner" style="display:none"></div>
     <div id="se-not-found-banner" class="not-found-banner" style="display:none"></div>
+
+    <div id="se-standings-section" style="display:none">
+        <div class="result-block">
+            <h2 class="result-block-title">Current Standings</h2>
+            <p class="results-description" id="se-standings-description"></p>
+            <div class="table-scroll">
+                <table class="league-table">
+                    <thead>
+                        <tr>
+                            <th>Pos</th>
+                            <th>Team</th>
+                            <th>P</th>
+                            <th>W</th>
+                            <th>D</th>
+                            <th>L</th>
+                            <th>GF</th>
+                            <th>GA</th>
+                            <th>GD</th>
+                            <th>Pts</th>
+                        </tr>
+                    </thead>
+                    <tbody id="se-standings-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 
     <div id="se-progress-section" class="progress-section" style="display:none">
         <p id="se-status-msg" class="progress-status"></p>
