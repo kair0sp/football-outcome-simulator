@@ -106,6 +106,80 @@
   box-sizing: border-box;
 }
 
+/* points deduction toggle button */
+.ss-deduction-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--navy-2);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 10px;
+  color: var(--white);
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.ss-deduction-toggle:hover {
+  background: var(--navy-3);
+}
+
+.ss-chevron {
+  font-size: 11px;
+  color: var(--grey-2);
+  transition: transform 0.2s ease;
+}
+
+.ss-chevron.open {
+  transform: rotate(180deg);
+}
+
+/* deduction panel */
+.ss-deduction-section {
+  margin-top: 10px;
+  padding: 14px;
+  background: var(--navy-2);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 10px;
+}
+
+/* deduction tag list */
+.ss-deduction-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ss-deduction-tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--white);
+}
+
+.ss-deduction-remove {
+  background: none;
+  border: none;
+  color: var(--grey-2);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0;
+  line-height: 1;
+  transition: color 0.15s ease;
+}
+
+.ss-deduction-remove:hover {
+  color: var(--white);
+}
 
 /* responsiveness */
 

@@ -28,9 +28,19 @@
   var fromMwSelect   = document.getElementById('ss-from-matchweek')
 
   var activeSource   = null
+  var deductions = {}
   var pointsChart    = null
   var chartData      = null  // points_distribution from complete event
   var teamsData      = null  // ordered teams list
+
+  var teamsUrl       = container.dataset.teamsUrl
+  var deductionToggle = document.getElementById('ss-deduction-toggle')
+  var deductionSection = document.getElementById('ss-deduction-section')
+  var deductionChevron = document.getElementById('ss-deduction-chevron')
+  var deductionTeamEl  = document.getElementById('ss-deduction-team')
+  var deductionValueEl = document.getElementById('ss-deduction-value')
+  var deductionAddBtn  = document.getElementById('ss-deduction-add')
+  var deductionListEl  = document.getElementById('ss-deduction-list')
 
   // 20 distinct colours assigned to teams in sorted order
   var CHART_COLORS = [
@@ -358,6 +368,54 @@
       .catch(function () { standingsSec.style.display = 'none' })
   }
 
+
+  // loads teams for the selected season into the deduction team dropdown
+  function loadTeamsForDeductions(season) {
+    fetch(teamsUrl + '?season=' + encodeURIComponent(season))
+      .then(function (res) { return res.json() })
+      .then(function (data) {
+        deductionTeamEl.innerHTML = '<option value="">Select team...</option>' +
+          data.teams.map(function (t) {
+            return '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + '</option>'
+          }).join('')
+        // remove any deductions for teams not in this season
+        Object.keys(deductions).forEach(function (team) {
+          if (data.teams.indexOf(team) === -1) {
+            delete deductions[team]
+          }
+        })
+        renderDeductionList()
+      })
+      .catch(function () {})
+  }
+
+  // renders the current deductions as removable tags
+  function renderDeductionList() {
+    var teams = Object.keys(deductions)
+    if (teams.length === 0) {
+      deductionListEl.innerHTML = ''
+      return
+    }
+    deductionListEl.innerHTML = '<div class="ss-deduction-list">' +
+      teams.map(function (team) {
+        return (
+          '<span class="ss-deduction-tag">' +
+          escapeHtml(team) + ' <strong>-' + deductions[team] + ' pts</strong>' +
+          '<button type="button" class="ss-deduction-remove" data-team="' + escapeHtml(team) + '">&#10005;</button>' +
+          '</span>'
+        )
+      }).join('') +
+      '</div>'
+
+    deductionListEl.querySelectorAll('.ss-deduction-remove').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        delete deductions[btn.dataset.team]
+        renderDeductionList()
+      })
+    })
+  }
+
+
   // form submission opens the sse connection and handles all incoming events
   form.addEventListener('submit', function (e) {
     e.preventDefault()
@@ -377,6 +435,12 @@
     params.set('season',          document.getElementById('ss-season').value)
     params.set('n_simulations',   n)
     params.set('from_matchweek',  fromMwSelect.value)
+
+    // serialise deductions as team:value pairs
+    Object.keys(deductions).forEach(function (team) {
+      params.append('deduction_team', team)
+      params.append('deduction_value', deductions[team])
+    })
 
     // reset ui state
     errorBanner.style.display   = 'none'
@@ -420,10 +484,15 @@
       var eclEligible = data.ecl_eligible
       teamsData       = data.teams
       chartData       = data.points_distribution
+      
+      var deductionParts = Object.keys(deductions).map(function (t) {
+        return t + ' -' + deductions[t] + 'pts'
+      })
+      var deductionStr = deductionParts.length > 0 ? ' with deductions: ' + deductionParts.join(', ') : ''
 
       resultsDesc.textContent = fromMw > 1
-        ? data.n_simulations.toLocaleString() + ' simulations of the ' + season + ' season from matchweek ' + fromMw
-        : data.n_simulations.toLocaleString() + ' simulations of the ' + season + ' season'
+        ? data.n_simulations.toLocaleString() + ' simulations of the ' + season + ' season from matchweek ' + fromMw + deductionStr
+        : data.n_simulations.toLocaleString() + ' simulations of the ' + season + ' season' + deductionStr
 
       renderAvgTable(data.avg_table, eclEligible)
       renderQualTable(data.probabilities, data.avg_table, eclEligible)
@@ -458,10 +527,40 @@
   })
 
   fromMwSelect.addEventListener('change', loadStandings)
+  loadTeamsForDeductions(document.getElementById('ss-season').value)
+
+  // toggle collapsible deduction section
+  deductionToggle.addEventListener('click', function () {
+    var isOpen = deductionSection.style.display !== 'none'
+    deductionSection.style.display = isOpen ? 'none' : ''
+    deductionChevron.classList.toggle('open', !isOpen)
+  })
+
+  // add a deduction entry
+  deductionAddBtn.addEventListener('click', function () {
+    var team  = deductionTeamEl.value
+    var value = parseInt(deductionValueEl.value)
+    if (!team) {
+      showError('Please select a team.')
+      return
+    }
+    if (isNaN(value) || value < 1 || value > 100) {
+      showError('Deduction must be between 1 and 100.')
+      return
+    }
+    deductions[team] = value
+    deductionTeamEl.value  = ''
+    deductionValueEl.value = 10
+    renderDeductionList()
+    errorBanner.style.display = 'none'
+  })
 
   document.getElementById('ss-season').addEventListener('change', function () {
     standingsSec.style.display = 'none'
     loadStandings()
+    loadTeamsForDeductions(this.value)
+    deductions = {}
+    renderDeductionList()
   })
 
 }())

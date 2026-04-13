@@ -383,6 +383,16 @@ def season_simulation_stream(request):
     season_str     = request.GET.get('season', '')
     from_matchweek = int(request.GET.get('from_matchweek', 1))
 
+    # parse deduction pairs - sent as repeated deduction_team/deduction_value params
+    deduction_teams  = request.GET.getlist('deduction_team')
+    deduction_values = request.GET.getlist('deduction_value')
+    points_deductions = {}
+    for team, value in zip(deduction_teams, deduction_values):
+        try:
+            points_deductions[team.strip()] = int(value)
+        except (ValueError, TypeError):
+            pass
+
     try:
         n_simulations = int(request.GET.get('n_simulations', 10000))
     except (ValueError, TypeError):
@@ -423,7 +433,7 @@ def season_simulation_stream(request):
 
             for completed, result in stream_season_simulation(
                 remaining_fixtures, snapshots, n_simulations, season_start_year,
-                seed_standings=seed_standings
+                seed_standings=seed_standings, points_deductions=points_deductions if points_deductions else None
             ):
                 if result is None:
                     yield _sse_event('progress', {'attempted': completed, 'total': n_simulations})
