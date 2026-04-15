@@ -62,6 +62,14 @@ def plot_wdl_trend(df):
     ax.set_ylim(15, 55)
     ax.margins(x=0)
 
+    avg_home = df['home'].mean()
+    avg_draw = df['draw'].mean()
+    avg_away = df['away'].mean()
+
+    fig.text(0.5, -0.02,
+        f'Season averages (1995/96 to 2024/25):  Home Win: {avg_home:.1f}%   Draw: {avg_draw:.1f}%   Away Win: {avg_away:.1f}%',
+        ha='center', fontsize=9, color='black')
+
     plt.xticks(rotation=45, ha='right', fontsize=8)
     plt.tight_layout()
     plt.savefig(os.path.join(CHARTS_DIR, 'wdl_trend.png'), dpi=150, bbox_inches='tight')
