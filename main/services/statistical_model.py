@@ -241,11 +241,6 @@ def estimate_parameters(df, teams, initial_params=None):
         print('Running Maher iterative scheme for initial values...')
         alpha_init, beta_init = _maher_iterative_scheme(df, teams)
 
-    # initial gamma: based on home effect parameter of 1.31 reported by
-    # Dixon and Coles (1997) for Premier League data (Statistical Models paper, Table 4.1)
-    # initial rho: small negative starting value consistent with Dixon-Coles findings
-    # where rho = 0.143 was reported for the 2013/14 Premier League season (Statistical Models paper, Section 4.1.1)
-
         # build initial parameter vector: [alphas, betas, gamma, rho]
         params_init = np.concatenate([
             alpha_init,
@@ -569,9 +564,7 @@ def scoreline_matrix(home_team, away_team, params):
 
     for x in range(11):
         for y in range(11):
-            # joint poisson probability mass function for each scoreline
-            # derived from Maher (1982) who modelled home and away goals as independent
-            # poisson random variables, retained by Dixon and Coles (1997) in equation 3.2
+            # joint poisson probability mass function for each scoreline derived from Maher (1982)
             poisson_prob = (
                 np.exp(-lam) * (lam ** x) / factorial(x) *
                 np.exp(-mu)  * (mu  ** y) / factorial(y)

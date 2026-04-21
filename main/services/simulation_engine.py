@@ -58,39 +58,17 @@ def _calibrate_matrix(matrix, home_team, away_team, match_features, apply_draw_c
     return scaled
 
 
-# merges two separate params dicts for a cross-season match simulation as user may choose to simulate a match
-# between 2 teams from different seasons
-# rho is averaged across both seasons as a middle ground
-def _build_cross_season_params(home_team, away_team, home_params, away_params):
-    return {
-        'attack': {
-            home_team: home_params['attack'][home_team],
-            away_team: away_params['attack'][away_team],
-        },
-        'defence': {
-            home_team: home_params['defence'][home_team],
-            away_team: away_params['defence'][away_team],
-        },
-        'gamma': home_params['gamma'],
-        'rho':   (home_params['rho'] + away_params['rho']) / 2,
-    }
-
-
 
 """
 MATCH SIMULATION
 """
 
 # simulates a single fixture between 2 teams n amount of times
-def match_simulation(home_team, away_team, params, n_simulations, away_params=None, match_features=None):
+def match_simulation(home_team, away_team, params, n_simulations, match_features=None):
     if n_simulations < 1:
         raise ValueError(f'n_simulations must be at least 1, got {n_simulations}.')
 
-    # merges the two params dicts before building the matrix for cross season matches
-    if away_params is not None:
-        merged_params = _build_cross_season_params(home_team, away_team, params, away_params)
-    else:
-        merged_params = params
+    merged_params = params
 
     # builds the scoreline probability matrix once
     matrix = scoreline_matrix(home_team, away_team, merged_params)

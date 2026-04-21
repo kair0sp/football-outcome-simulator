@@ -164,7 +164,6 @@ def plot_draw_calibration(poisson_draw_probs, blended_draw_probs):
 
 
 def plot_correction_firing_rate(firing_by_matchweek):
-    # firing_by_matchweek: dict of {matchweek: {'fired': int, 'total': int}}
     matchweeks = sorted(firing_by_matchweek.keys())
     rates = [
         100 * firing_by_matchweek[mw]['fired'] / firing_by_matchweek[mw]['total']
@@ -174,15 +173,21 @@ def plot_correction_firing_rate(firing_by_matchweek):
 
     fig, ax = plt.subplots(figsize=(16, 5))
 
-    ax.bar(matchweeks, rates, color='steelblue', edgecolor='white')
-    ax.axhline(y=np.mean(rates), color='darkorange', linewidth=1.5, linestyle='--', label=f'Mean: {np.mean(rates):.1f}%')
-    ax.axhline(y=27.9, color='seagreen', linewidth=1.5, linestyle=':', label='Target range (20-30%)')
+    ax.bar(matchweeks, rates, color='steelblue', edgecolor='white', zorder=3)
+
+    # target range as a translucent horizontal band (20-30%)
+    ax.axhspan(20, 30, alpha=0.10, color='seagreen', label='Target range (20-30%)', zorder=2)
+
+    ax.axhline(
+        y=np.mean(rates), color='darkorange', linewidth=1.5,
+        linestyle='--', label=f'Mean: {np.mean(rates):.1f}%', zorder=4
+    )
 
     ax.set_xlabel('Matchweek')
     ax.set_ylabel('Draw Correction Firing Rate (%)')
     ax.set_title('Draw Correction Firing Rate by Matchweek (2022/23 to 2024/25)')
     ax.legend()
-    ax.grid(True, axis='y', alpha=0.3)
+    ax.grid(True, axis='y', alpha=0.3, zorder=1)
 
     plt.tight_layout()
     plt.savefig(os.path.join(CHARTS_DIR, 'correction_firing_rate.png'), dpi=150, bbox_inches='tight')

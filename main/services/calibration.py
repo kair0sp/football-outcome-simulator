@@ -33,9 +33,8 @@ def blend_probabilities(poisson_probs, lr_probs, rf_probs, weights=None, verbose
 
     return result
 
-
+# boost draw probability if LR assigns meaningfully more P(draw) than Poisson
 def _apply_draw_correction(blended, poisson_probs, lr_probs):
-    # boost draw if LR assigns meaningfully more P(draw) than Poisson
     draw_gap = lr_probs['draw'] - poisson_probs['draw']
     fired = draw_gap > DRAW_THRESHOLD
     if fired:
