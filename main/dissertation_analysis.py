@@ -257,7 +257,81 @@ def plot_outcome_probabilities(snapshot_dir, season, matchweek, fixtures):
     plt.show()
 
 
+def plot_position_probability_matrix():
+    teams = [
+        "Man City", "Arsenal", "Liverpool", "Newcastle", "Tottenham",
+        "Chelsea", "Aston Villa", "Brighton", "Man United", "Brentford",
+        "Fulham", "Crystal Palace", "Bournemouth", "West Ham", "Nott'm Forest",
+        "Everton", "Wolves", "Leicester", "Ipswich", "Southampton"
+    ]
+
+    data = [
+        [44.6, 33.2, 16.0,  4.3,  1.3,  0.2,  0.1,  0.1,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0],
+        [40.4, 34.5, 18.5,  4.8,  1.2,  0.3,  0.2,  0.1,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0],
+        [12.5, 23.5, 37.2, 15.9,  6.0,  2.8,  1.1,  0.6,  0.3,  0.1,  0.1,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0],
+        [ 1.9,  6.0, 15.4, 30.7, 17.3, 11.0,  6.9,  4.0,  2.8,  1.6,  0.9,  0.6,  0.3,  0.2,  0.1,  0.1,  0.0,  0.0,  0.0,  0.0],
+        [ 0.2,  0.9,  3.9, 11.0, 16.0, 14.7, 12.2, 11.1,  8.5,  6.7,  4.9,  3.6,  2.5,  1.8,  1.2,  0.5,  0.2,  0.1,  0.0,  0.0],
+        [ 0.1,  0.7,  2.7,  9.2, 13.3, 13.4, 13.7, 11.9,  9.6,  8.0,  5.5,  4.2,  3.1,  2.0,  1.2,  0.8,  0.5,  0.2,  0.0,  0.0],
+        [ 0.1,  0.6,  2.6,  7.8, 13.1, 13.5, 12.9, 11.4,  9.7,  8.4,  6.2,  4.7,  3.5,  2.4,  1.6,  0.9,  0.4,  0.3,  0.1,  0.0],
+        [ 0.0,  0.3,  1.2,  4.9,  8.9, 10.4, 11.2, 11.8, 11.1,  9.8,  8.2,  6.9,  5.0,  3.9,  2.9,  2.0,  1.0,  0.5,  0.1,  0.0],
+        [ 0.0,  0.1,  1.0,  4.0,  7.9,  9.4, 10.7, 11.1, 10.6, 10.7,  9.2,  7.4,  6.2,  4.6,  2.9,  2.1,  1.2,  0.6,  0.2,  0.0],
+        [ 0.0,  0.2,  0.8,  3.5,  6.9,  9.4, 10.2, 10.9, 11.0,  9.6,  9.9,  8.3,  6.1,  5.1,  3.4,  2.5,  1.2,  0.7,  0.2,  0.0],
+        [ 0.0,  0.0,  0.3,  2.0,  3.6,  6.3,  7.7,  8.6,  9.9, 10.5, 10.3,  9.9,  8.8,  7.2,  5.7,  4.1,  2.9,  1.5,  0.5,  0.1],
+        [ 0.0,  0.0,  0.2,  1.1,  2.3,  3.9,  5.4,  6.4,  8.5,  9.6, 10.4, 10.6, 10.3,  9.3,  7.6,  6.2,  4.3,  2.6,  1.0,  0.3],
+        [ 0.0,  0.0,  0.0,  0.2,  0.7,  1.4,  2.1,  3.1,  4.7,  6.2,  7.5,  8.9, 10.8, 11.1, 12.0, 10.6,  9.8,  6.6,  3.2,  1.1],
+        [ 0.0,  0.0,  0.0,  0.2,  0.7,  1.4,  2.0,  2.8,  4.2,  5.4,  7.6,  9.0, 10.6, 11.2, 11.3, 11.3, 10.2,  6.8,  4.0,  1.3],
+        [ 0.0,  0.0,  0.0,  0.1,  0.5,  0.9,  1.7,  2.5,  3.6,  5.2,  6.5,  8.6,  9.6, 10.7, 12.0, 12.6, 11.3,  8.6,  4.2,  1.5],
+        [ 0.0,  0.0,  0.0,  0.1,  0.2,  0.4,  1.0,  1.6,  2.2,  3.6,  5.2,  7.0,  8.8, 10.5, 11.8, 12.7, 13.2, 12.3,  7.1,  2.2],
+        [ 0.0,  0.0,  0.0,  0.1,  0.1,  0.3,  0.6,  1.2,  1.9,  2.7,  4.1,  5.4,  7.2,  9.7, 11.3, 14.1, 14.4, 14.5,  9.2,  3.3],
+        [ 0.0,  0.0,  0.0,  0.0,  0.1,  0.2,  0.2,  0.8,  1.3,  1.8,  3.2,  4.3,  5.8,  8.0, 10.3, 12.4, 15.8, 18.0, 12.4,  5.4],
+        [ 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.1,  0.1,  0.2,  0.4,  0.5,  1.3,  1.8,  3.4,  5.3,  9.1, 16.8, 33.8, 27.2],
+        [ 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.1,  0.1,  0.2,  0.6,  1.1,  1.9,  4.6, 10.0, 23.9, 57.5],
+    ]
+
+    matrix = np.array(data)
+    import matplotlib.colors as mcolors
+
+    cmap = mcolors.LinearSegmentedColormap.from_list(
+        'custom', ['#f8f9fa', '#5a9fc0', '#2E5F8A', '#0a2540'], N=256
+    )
+
+    fig, ax = plt.subplots(figsize=(14, 10))
+    im = ax.imshow(matrix, cmap=cmap, aspect='auto', vmin=0, vmax=60)
+
+    positions = [str(i) for i in range(1, 21)]
+    ax.set_xticks(range(20))
+    ax.set_xticklabels(positions, fontsize=9)
+    ax.set_yticks(range(20))
+    ax.set_yticklabels(teams, fontsize=9)
+
+    ax.set_xlabel('Final League Position', fontsize=11, labelpad=10)
+    ax.set_ylabel('Team', fontsize=11, labelpad=10)
+    ax.set_title(
+        'Final Position Probability Matrix — 2024/25 Season (10,000 Simulations)',
+        fontsize=12, pad=14
+    )
+
+    for i in range(20):
+        for j in range(20):
+            val = matrix[i, j]
+            if val >= 1.0:
+                colour = 'white' if val > 25 else 'black'
+                ax.text(j, i, f'{val:.1f}', ha='center', va='center',
+                        fontsize=6.5, color=colour, fontweight='bold')
+
+    cbar = plt.colorbar(im, ax=ax, fraction=0.03, pad=0.02)
+    cbar.set_label('Probability (%)', fontsize=10)
+
+    ax.spines[:].set_visible(False)
+    ax.tick_params(length=0)
+
+    plt.tight_layout()
+    plt.savefig(os.path.join(CHARTS_DIR, 'position_probability_matrix.png'), dpi=300, bbox_inches='tight')
+    plt.show()
+
+
 if __name__ == '__main__':
+    plot_position_probability_matrix()
     plot_outcome_probabilities(SNAPSHOT_DIR, OUTCOME_SEASON, OUTCOME_MATCHWEEK, OUTCOME_FIXTURES)
     df = load_wdl_by_season(DATA_DIR)
     plot_wdl_trend(df)

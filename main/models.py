@@ -30,7 +30,6 @@ class Match(models.Model):
     home_team = models.ForeignKey(Team, related_name='home_team', on_delete=models.CASCADE)
     away_team = models.ForeignKey(Team, related_name='away_team', on_delete=models.CASCADE)
 
-    match_number = models.IntegerField()
     matchweek = models.IntegerField(null=True, blank=True)
 
     home_goals = models.IntegerField(null=True, blank=True)
