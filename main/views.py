@@ -19,6 +19,13 @@ from main.services.scenario_service import (stream_scenario, stream_first_occurr
 MAX_SIMULATIONS = 1_000_000
 
 
+def _make_sse_response(generator):
+    response = StreamingHttpResponse(generator, content_type='text/event-stream')
+    response['Cache-Control'] = 'no-cache'
+    response['X-Accel-Buffering'] = 'no'
+    return response
+
+
 def home_view(request):
     return render(request, "main/home.html")
 
@@ -178,10 +185,7 @@ def match_simulation_stream_view(request):
         except Exception as e:
             yield _sse_event('scenario_error', {'message': str(e)})
 
-    response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
-    response['Cache-Control']     = 'no-cache'
-    response['X-Accel-Buffering'] = 'no'
-    return response
+    return _make_sse_response(event_stream())
 
 
 @login_required
@@ -294,10 +298,8 @@ def scenario_explorer_stream_view(request):
         except Exception as e:
             yield _sse_event('scenario_error', {'message': str(e)})
 
-    response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
-    response['Cache-Control']     = 'no-cache'
-    response['X-Accel-Buffering'] = 'no'
-    return response
+    
+    return _make_sse_response(event_stream())
 
 
 @login_required
@@ -360,10 +362,7 @@ def probability_explorer_stream_view(request):
         except Exception as e:
             yield _sse_event('scenario_error', {'message': str(e)})
 
-    response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
-    response['Cache-Control']     = 'no-cache'
-    response['X-Accel-Buffering'] = 'no'
-    return response
+    return _make_sse_response(event_stream())
 
 
 @login_required
@@ -443,10 +442,7 @@ def season_simulation_stream(request):
         except Exception as e:
             yield _sse_event('scenario_error', {'message': str(e)})
 
-    response = StreamingHttpResponse(event_stream(), content_type='text/event-stream')
-    response['Cache-Control']     = 'no-cache'
-    response['X-Accel-Buffering'] = 'no'
-    return response
+    return _make_sse_response(event_stream())
 
 
 @login_required
