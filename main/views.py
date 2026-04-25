@@ -34,22 +34,6 @@ def how_it_works_view(request):
     return render(request, "main/how_it_works.html")
 
 
-def faq_view(request):
-    return render(request, "main/faq.html")
-
-
-def privacy_view(request):
-    return render(request, "main/privacy.html")
-
-
-def contact_view(request):
-    return render(request, "main/contact.html")
-
-
-def forgot_password_view(request):
-    return render(request, "main/forgot_password.html")
-
-
 def login_view(request):
     error = None
 
@@ -451,11 +435,6 @@ def get_season_teams_view(request):
     if not season_name:
         return JsonResponse({'teams': []})
     return JsonResponse({'teams': get_season_teams(season_name)})
-
-
-@login_required
-def profile_view(request):
-    return render(request, "main/profile.html")
 
 
 def _sse_event(event_type, data):

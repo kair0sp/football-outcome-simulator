@@ -50,10 +50,6 @@
 
       <div class="navbar-actions">
         {% if user.is_authenticated %}
-        <div class="account-dropdown">
-          <button class="nav-btn account-btn">Account</button>
-          <div class="dropdown-content">
-            <a href="{% url 'main:profile' %}">Profile</a>
             <form method="post" action="{% url 'main:logout' %}" class="logout-form">
               {% csrf_token %}
               <button type="submit" class="dropdown-link">Sign Out</button>
