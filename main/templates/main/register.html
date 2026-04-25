@@ -3,53 +3,51 @@
 {% block title %}Register{% endblock %}
 
 {% block content %}
-    <section class="login-card" aria-label="Register form">
-      <h1>Register</h1>
+<section class="login-card" aria-label="Register form">
+  <h1>Register</h1>
 
-      <form method="post" action="{% url 'main:register' %}" class="form">
-        {% csrf_token %}
-        <div class="field">
-          <label for="email">Email</label>
-          <input
-            type="email"
-            id="email"
-            name="email"
-            placeholder="you@example.com"
-            autocomplete="email"
-            required
-          />
-        </div>
+  {% if form.non_field_errors %}
+  <ul class="form-errors">
+    {% for error in form.non_field_errors %}
+    <li>{{ error }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="{% url 'main:register' %}" class="form">
+    {% csrf_token %}
 
-        <div class="field">
-          <label for="password">Password</label>
-          <input
-            type="password"
-            id="password"
-            name="password"
-            placeholder="Create a password"
-            autocomplete="new-password"
-            required
-          />
-        </div>
+    <div class="field">
+      <label for="email">Email</label>
+      <input type="email" id="email" name="email" placeholder="you@example.com" autocomplete="email" required />
+      {% for error in form.email.errors %}
+      <span class="field-error">{{ error }}</span>
+      {% endfor %}
+    </div>
 
-        <div class="field">
-          <label for="confirm-password">Confirm Password</label>
-          <input
-            type="password"
-            id="confirm-password"
-            name="confirm-password"
-            placeholder="Confirm your password"
-            autocomplete="new-password"
-            required
-          />
-        </div>
+    <div class="field">
+      <label for="password1">Password</label>
+      <input type="password" id="password1" name="password1" placeholder="Create a password" autocomplete="new-password"
+        required />
+      {% for error in form.password1.errors %}
+      <span class="field-error">{{ error }}</span>
+      {% endfor %}
+    </div>
 
-        <button type="submit" class="btn">Register</button>
+    <div class="field">
+      <label for="password2">Confirm Password</label>
+      <input type="password" id="password2" name="password2" placeholder="Confirm your password"
+        autocomplete="new-password" required />
+      {% for error in form.password2.errors %}
+      <span class="field-error">{{ error }}</span>
+      {% endfor %}
+    </div>
 
-        <p class="footer-text">
-            Already have an account?
-            <a class="link" href="{% url 'main:login' %}">Log In</a>
-        </p>
-      </form>
-    </section>
+    <button type="submit" class="btn">Register</button>
+
+    <p class="footer-text">
+      Already have an account?
+      <a class="link" href="{% url 'main:login' %}">Log In</a>
+    </p>
+  </form>
+</section>
 {% endblock %}
