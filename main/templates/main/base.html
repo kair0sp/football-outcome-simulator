@@ -11,7 +11,7 @@
   {% block extra_css %}{% endblock %}
 </head>
 
-<body>
+<body data-badges-url="{% static 'main/images/badges/' %}">
   <header class="navbar">
     <div class="navbar-inner">
       <a href="{% url 'main:home' %}" class="navbar-brand">PL Simulator</a>
@@ -71,6 +71,7 @@
   </main>
   {% block footer %}{% endblock %}
   <script src="{% static 'main/js/base.js' %}"></script>
+  <script src="{% static 'main/js/badges.js' %}"></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

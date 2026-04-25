@@ -74,7 +74,7 @@
         return (
           '<tr class="' + zone + '">' +
           '<td>' + (idx + 1) + '</td>' +
-          '<td>' + escapeHtml(row.team) + '</td>' +
+          '<td>' + teamBadge(row.team) + '</td>' +
           '<td>' + row.played + '</td>' +
           '<td>' + row.wins + '</td>' +
           '<td>' + row.draws + '</td>' +
@@ -219,7 +219,7 @@
         return (
           '<tr>' +
           '<td class="rank-cell">' + (idx + 1) + '</td>' +
-          '<td>' + escapeHtml(row.team) + '</td>' +
+          '<td>' + teamBadge(row.team) + '</td>' +
           '<td class="count-cell">' + row.count.toLocaleString() + '</td>' +
           '<td class="pct-cell">' +
             '<div class="pct-bar-wrapper">' +
@@ -463,7 +463,7 @@
         return (
           '<tr class="' + zone + '">' +
           '<td>' + (idx + 1) + '</td>' +
-          '<td>' + escapeHtml(row.team) + '</td>' +
+          '<td>' + teamBadge(row.team) + '</td>' +
           '<td>' + row.played + '</td>' +
           '<td>' + row.wins + '</td>' +
           '<td>' + row.draws + '</td>' +
@@ -574,7 +574,7 @@
         return (
           '<tr class="' + zoneClass + '">' +
           '<td class="tbl-cell-sm">' + row.position + '</td>' +
-          '<td>' + escapeHtml(row.team) + '</td>' +
+          '<td>' + teamBadge(row.team) + '</td>' +
           '<td class="tbl-cell-sm">' + row.mp + '</td>' +
           '<td class="tbl-cell-sm">' + row.wins + '</td>' +
           '<td class="tbl-cell-sm">' + row.draws + '</td>' +
@@ -602,11 +602,11 @@
       tbody.innerHTML = fixtures.map(function (f) {
         return (
           '<tr>' +
-          '<td class="fix-home">' + escapeHtml(f.home_team) + '</td>' +
+          '<td class="fix-home">' + teamBadgeReverse(f.home_team) + '</td>' +
           '<td class="fix-score">' + f.home_goals + '</td>' +
           '<td class="fix-dash">-</td>' +
           '<td class="fix-score">' + f.away_goals + '</td>' +
-          '<td class="fix-away">' + escapeHtml(f.away_team) + '</td>' +
+          '<td class="fix-away">' + teamBadge(f.away_team) + '</td>' +
           '</tr>'
         )
       }).join('')

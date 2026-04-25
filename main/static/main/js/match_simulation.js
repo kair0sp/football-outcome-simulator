@@ -94,9 +94,9 @@
         'data-home="' + escapeHtml(f.home_team) + '" ' +
         'data-away="' + escapeHtml(f.away_team) + '" ' +
         'data-date="' + (f.match_date || '') + '">' +
-        '<span class="ms-fix-home">' + escapeHtml(f.home_team) + '</span>' +
+        '<span class="ms-fix-home">' + teamBadgeReverse(f.home_team) + '</span>' +
         '<span class="ms-fix-vs">vs</span>' +
-        '<span class="ms-fix-away">' + escapeHtml(f.away_team) + '</span>' +
+        '<span class="ms-fix-away">' + teamBadge(f.away_team) + '</span>' +
         '</div>'
       )
     }).join('')
@@ -224,10 +224,10 @@
     var rows = h2h.last_5.map(function (m) {
       return (
         '<tr>' +
-        '<td class="ms-h2h-date">'  + escapeHtml(m.match_date)  + '</td>' +
-        '<td class="ms-h2h-home">'  + escapeHtml(m.home_team)   + '</td>' +
+        '<td class="ms-h2h-date">'  + escapeHtml(m.match_date)        + '</td>' +
+        '<td class="ms-h2h-home">'  + teamBadgeReverse(m.home_team)   + '</td>' +
         '<td class="ms-h2h-score">' + m.home_goals + ' - ' + m.away_goals + '</td>' +
-        '<td class="ms-h2h-away">'  + escapeHtml(m.away_team)   + '</td>' +
+        '<td class="ms-h2h-away">'  + teamBadge(m.away_team)          + '</td>' +
         '</tr>'
       )
     }).join('')

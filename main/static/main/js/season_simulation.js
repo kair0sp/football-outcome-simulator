@@ -82,7 +82,7 @@
       return (
         '<tr class="' + zone + '">' +
         '<td class="tbl-cell-sm">' + pos + '</td>' +
-        '<td>' + escapeHtml(row.team) + '</td>' +
+        '<td>' + teamBadge(row.team) + '</td>' +
         '<td class="tbl-cell-sm">' + row.avg_wins + '</td>' +
         '<td class="tbl-cell-sm">' + row.avg_draws + '</td>' +
         '<td class="tbl-cell-sm">' + row.avg_losses + '</td>' +
@@ -116,7 +116,7 @@
 
       return (
         '<tr>' +
-        '<td style="text-align:left">' + escapeHtml(t) + '</td>' +
+        '<td style="text-align:left">' + teamBadge(t) + '</td>' +
         qualCell(prob.title_pct,     'qual-cell-title') +
         qualCell(prob.ucl_pct,       'qual-cell-ucl') +
         qualCell(prob.el_pct,        'qual-cell-el') +
@@ -127,14 +127,26 @@
     }).join('')
   }
 
-  // renders a single probability cell with colour intensity scaling with the value
+  // rgb values for each qualification column
+  var QUAL_COLORS = {
+    'qual-cell-title': '234,179,8',
+    'qual-cell-ucl':   '59,130,246',
+    'qual-cell-el':    '249,115,22',
+    'qual-cell-ecl':   '22,163,74',
+    'qual-cell-rel':   '185,28,28'
+  }
+
+  // renders a single probability cell with opacity scaling with the percentage
   function qualCell(pct, colorClass) {
     if (pct < 0.01) {
-      return '<td class="qual-cell-dim">0%</td>'
+      return '<td style="color:var(--grey-2);font-variant-numeric:tabular-nums">0%</td>'
     }
     var display = pct < 0.05 ? '<0.1%' : pct.toFixed(1) + '%'
+    var rgb     = QUAL_COLORS[colorClass]
+    var alpha   = (0.10 + (pct / 100) * 0.65).toFixed(3)
+    var bg      = 'background:rgba(' + rgb + ',' + alpha + ');'
     return (
-      '<td class="' + colorClass + '" style="font-variant-numeric:tabular-nums">' +
+      '<td style="' + bg + 'font-variant-numeric:tabular-nums;color:var(--text)">' +
       display +
       '</td>'
     )
@@ -163,7 +175,7 @@
     var bodyRows = avgTable.map(function (row) {
       var t          = row.team
       var teamMatrix = positionMatrix[t]
-      var cells      = '<td>' + escapeHtml(t) + '</td>'
+      var cells      = '<td>' + teamBadge(t) + '</td>'
       for (var p = 1; p <= nTeams; p++) {
         var pct = teamMatrix[p]
         cells += matrixCell(pct, maxPct)
@@ -181,7 +193,7 @@
     }
     var intensity = maxPct > 0 ? pct / maxPct : 0
     var alpha     = (intensity * 0.75).toFixed(3)
-    var bg        = 'rgba(34, 197, 94, ' + alpha + ')'
+    var bg        = 'rgba(22, 163, 74, ' + alpha + ')'
     return (
       '<td>' +
       '<span class="matrix-cell" style="background:' + bg + ';padding:2px 4px;border-radius:3px">' +
@@ -337,7 +349,7 @@
       return (
         '<tr class="' + zone + '">' +
         '<td class="tbl-cell-sm">' + pos + '</td>' +
-        '<td>' + escapeHtml(row.team) + '</td>' +
+        '<td>' + teamBadge(row.team) + '</td>' +
         '<td class="tbl-cell-sm">' + row.played + '</td>' +
         '<td class="tbl-cell-sm">' + row.wins + '</td>' +
         '<td class="tbl-cell-sm">' + row.draws + '</td>' +
