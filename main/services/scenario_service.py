@@ -21,9 +21,7 @@ VALID_RECORDS = {'wins', 'draws', 'losses'}
 _COORDS_ARRAY = np.array([(x, y) for x in range(11) for y in range(11)], dtype=np.int32)
 
 
-"""
-SHARED HELPERS
-"""
+# --- SHARED HELPERS ---
 
 
 # extracts teams and pre-computes per-fixture scoreline distributions
@@ -132,9 +130,11 @@ def _apply_points_deductions(pts, points_deductions):
                 pts[team] -= int(deduction)
 
 
-"""
-PROBABILITY EXPLORER
-"""
+def _sort_teams(teams, pts, gf, ga):
+    return sorted(teams, key=lambda t: (pts[t], gf[t] - ga[t], gf[t]), reverse=True)
+
+
+# --- PROBABILITY EXPLORER ---
 
 
 # runs n seasons and collects per-team raw data for the probability explorer
@@ -184,12 +184,8 @@ def _run_batch(teams, season_fixtures, fixture_distributions, n, points_deductio
                 result_seq[at].append('W')
                 result_seq[ht].append('L')
 
-        # sort by points, then goal difference, then goals for (official pl tiebreakers)
-        sorted_table = sorted(
-            teams,
-            key=lambda t: (pts[t], gf[t] - ga[t], gf[t]),
-            reverse=True
-        )
+        sorted_table = _sort_teams(teams, pts, gf, ga)
+
         positions = {t: pos + 1 for pos, t in enumerate(sorted_table)}
 
         for t in teams:
@@ -309,41 +305,34 @@ def stream_scenario(season_fixtures, snapshots, n_simulations, scenario_type, sc
 
 
 # convenience wrappers for non streaming use
-def run_position_scenario(season_fixtures, snapshots, n_simulations, position_min, position_max, points_deductions=None):
-    scenario_params = {'position_min': position_min, 'position_max': position_max}
+def _run_scenario_to_completion(season_fixtures, snapshots, n_simulations, scenario_type, scenario_params, points_deductions=None):
     table = []
-    for _, table in stream_scenario(season_fixtures, snapshots, n_simulations, 'position', scenario_params, points_deductions):
+    for _, table in stream_scenario(season_fixtures, snapshots, n_simulations, scenario_type, scenario_params, points_deductions):
         pass
     return table
+
+
+def run_position_scenario(season_fixtures, snapshots, n_simulations, position_min, position_max, points_deductions=None):
+    return _run_scenario_to_completion(season_fixtures, snapshots, n_simulations, 'position',
+        {'position_min': position_min, 'position_max': position_max}, points_deductions)
 
 
 def run_goals_scenario(season_fixtures, snapshots, n_simulations, goal_type, operator, threshold, threshold2=None, points_deductions=None):
-    scenario_params = {'goal_type': goal_type, 'operator': operator, 'threshold': threshold, 'threshold2': threshold2}
-    table = []
-    for _, table in stream_scenario(season_fixtures, snapshots, n_simulations, 'goals', scenario_params, points_deductions):
-        pass
-    return table
+    return _run_scenario_to_completion(season_fixtures, snapshots, n_simulations, 'goals',
+        {'goal_type': goal_type, 'operator': operator, 'threshold': threshold, 'threshold2': threshold2}, points_deductions)
 
 
 def run_points_scenario(season_fixtures, snapshots, n_simulations, operator, threshold, threshold2=None, points_deductions=None):
-    scenario_params = {'operator': operator, 'threshold': threshold, 'threshold2': threshold2}
-    table = []
-    for _, table in stream_scenario(season_fixtures, snapshots, n_simulations, 'points', scenario_params, points_deductions):
-        pass
-    return table
+    return _run_scenario_to_completion(season_fixtures, snapshots, n_simulations, 'points',
+        {'operator': operator, 'threshold': threshold, 'threshold2': threshold2}, points_deductions)
 
 
 def run_streak_scenario(season_fixtures, snapshots, n_simulations, streak_type, streak_length, points_deductions=None):
-    scenario_params = {'streak_type': streak_type, 'streak_length': streak_length}
-    table = []
-    for _, table in stream_scenario(season_fixtures, snapshots, n_simulations, 'streak', scenario_params, points_deductions):
-        pass
-    return table
+    return _run_scenario_to_completion(season_fixtures, snapshots, n_simulations, 'streak',
+        {'streak_type': streak_type, 'streak_length': streak_length}, points_deductions)
 
 
-"""
-SCENARIO EXPLORER
-"""
+# --- SCENARIO EXPLORER ---
 
 
 # builds ordered fixture list and cumulative probability matrix for vectorised sampling
@@ -470,11 +459,7 @@ def check_condition_already_met(scenario_type, scenario_params, seed_standings, 
     draws  = {t: seed_standings[t]['draws']  for t in teams}
     losses = {t: seed_standings[t]['losses'] for t in teams}
 
-    sorted_teams = sorted(
-        teams,
-        key=lambda t: (pts[t], gf[t] - ga[t], gf[t]),
-        reverse=True
-    )
+    sorted_teams = _sort_teams(teams, pts, gf, ga)
     final_table = [
         {'team': t, 'position': pos + 1}
         for pos, t in enumerate(sorted_teams)
@@ -767,9 +752,8 @@ def stream_first_occurrence(season_fixtures, snapshots, scenario_type, scenario_
     yield max_simulations, None
 
 
-"""
-SEASON SIMULATION STREAMING
-"""
+
+# --- SEASON SIMULATION STREAMING ---
 
 
 # number of full season simulations to run per batch before checking progress
@@ -847,11 +831,7 @@ def stream_season_simulation(season_fixtures, snapshots, n_simulations, season_s
                         wins[at]   += 1
                         losses[ht] += 1
 
-            sorted_table = sorted(
-                teams,
-                key=lambda t: (pts[t], gf[t] - ga[t], gf[t]),
-                reverse=True
-            )
+            sorted_table = _sort_teams(teams, pts, gf, ga)
 
             _update_accumulators(acc, sorted_table, pts, gf, ga, wins, draws, losses, ecl_eligible, n_teams)
 

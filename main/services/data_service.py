@@ -37,7 +37,6 @@ def load_match_data(season_name=None):
         'season__end_year',
         'home_team__team_name',
         'away_team__team_name',
-        'match_number',
         'matchweek',
         'home_goals',
         'away_goals',
@@ -76,7 +75,7 @@ def _clean(df):
     df['away_goals'] = df['away_goals'].astype(int)
 
     # sort chronologically
-    df = df.sort_values(['start_year', 'match_number']).reset_index(drop=True)
+    df = df.sort_values(['start_year', 'matchweek', 'match_id']).reset_index(drop=True)
 
     # derive match result
     df['result'] = df.apply(_get_result, axis=1)
@@ -120,12 +119,11 @@ def load_season_fixtures(season_name):
         'match_id',
         'home_team__team_name',
         'away_team__team_name',
-        'match_number',
         'matchweek',
         'home_goals',
         'away_goals',
         'match_date',
-    ).order_by('match_number')
+    ).order_by('matchweek', 'match_id')
 
     df = pd.DataFrame(list(queryset))
 
@@ -296,7 +294,6 @@ SNAPSHOT_CACHE_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'snapsh
 
 # saves and loads precomputed model parameters to avoid redundant computation
 def load_snapshots(season_name):
-    import pickle
     from main.services.statistical_model import load_and_prepare_data, compute_dynamic_parameters
 
     os.makedirs(SNAPSHOT_CACHE_DIR, exist_ok=True)

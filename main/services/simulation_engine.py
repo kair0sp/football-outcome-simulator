@@ -4,10 +4,7 @@ from main.services.calibration import blend_probabilities
 from main.services.ml_models import get_ml_probabilities
 
 
-"""
-MONTE CARLO SIMULATION ENGINE
-"""
-
+# --- MONTE CARLO SIMULATION ENGINE --
 
 
 # builds a flat array of 121 scoreline probabilities from a normalised 11x11 matrix,
@@ -58,10 +55,8 @@ def _calibrate_matrix(matrix, home_team, away_team, match_features, apply_draw_c
     return scaled
 
 
+# --- MATCH SIMULATION ---
 
-"""
-MATCH SIMULATION
-"""
 
 # simulates a single fixture between 2 teams n amount of times
 def match_simulation(home_team, away_team, params, n_simulations, match_features=None):
@@ -127,10 +122,7 @@ def match_simulation(home_team, away_team, params, n_simulations, match_features
     }
 
 
-
-"""
-SEASON SIMULATION
-"""
+# --- SEASON SIMULATION ---
 
 
 ECL_INTRODUCTION_YEAR = 2021
