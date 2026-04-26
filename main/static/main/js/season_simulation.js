@@ -30,8 +30,8 @@
   var activeSource   = null
   var deductions = {}
   var pointsChart    = null
-  var chartData      = null  // points_distribution from complete event
-  var teamsData      = null  // ordered teams list
+  var chartData      = null
+  var teamsData      = null
 
   var teamsUrl       = container.dataset.teamsUrl
   var deductionToggle = document.getElementById('ss-deduction-toggle')

@@ -89,7 +89,6 @@
       }
     ]
 
-    // add bookmaker subset if available
     if (wo) {
       labels.push('Bookmaker')
       datasets[0].data.push(null)
@@ -204,7 +203,6 @@
     var container = document.getElementById(containerId)
     if (!container) return
 
-    // find max value for normalising cell background intensity
     var max = 0
     matrix.forEach(function (row) {
       row.forEach(function (v) { if (v > max) max = v })

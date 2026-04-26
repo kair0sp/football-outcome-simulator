@@ -760,7 +760,7 @@
         statusMsg.textContent    = 'Found'
         simCounter.textContent   = 'Condition met after ' + data.simulations_taken.toLocaleString() + (data.simulations_taken === 1 ? ' simulation' : ' simulations')
 
-        // store matchweek tables (keys are strings due to json serialisation)
+        // store matchweek tables
         matchweekTables = data.matchweek_tables
 
         // group flat fixture list by matchweek using string keys for consistency
