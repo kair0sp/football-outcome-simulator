@@ -1,0 +1,130 @@
+{
+  "rps": {
+    "full_test": {
+      "n": 2260,
+      "lr_rps": 0.2151,
+      "rf_rps": 0.2152,
+      "dc_rps": 0.2058,
+      "ensemble_rps": 0.2033
+    },
+    "with_odds": {
+      "n": 1130,
+      "lr_rps": 0.2135,
+      "rf_rps": 0.2121,
+      "bookie_rps": 0.1936,
+      "dc_rps": 0.2058,
+      "ensemble_rps": 0.2033
+    }
+  },
+  "accuracy": {
+    "lr": 47.92,
+    "rf": 50.13
+  },
+  "confusion_matrix": {
+    "lr": [
+      [
+        549,
+        168,
+        271
+      ],
+      [
+        198,
+        103,
+        218
+      ],
+      [
+        177,
+        145,
+        431
+      ]
+    ],
+    "rf": [
+      [
+        838,
+        28,
+        122
+      ],
+      [
+        376,
+        25,
+        118
+      ],
+      [
+        443,
+        40,
+        270
+      ]
+    ],
+    "labels": [
+      "H",
+      "D",
+      "A"
+    ]
+  },
+  "f1": {
+    "lr": {
+      "H": 0.574,
+      "D": 0.22,
+      "A": 0.515
+    },
+    "rf": {
+      "H": 0.634,
+      "D": 0.082,
+      "A": 0.428
+    }
+  },
+  "feature_importance": {
+    "rf": {
+      "names": [
+        "home_team_enc",
+        "away_team_enc",
+        "home_conceded_deviation",
+        "home_goals_deviation",
+        "away_goals_deviation",
+        "away_conceded_deviation",
+        "away_goal_diff",
+        "home_goal_diff",
+        "h2h_home_win_rate",
+        "away_rolling_scored"
+      ],
+      "scores": [
+        0.0582,
+        0.0555,
+        0.0475,
+        0.0468,
+        0.0463,
+        0.0461,
+        0.044,
+        0.0435,
+        0.0398,
+        0.0386
+      ]
+    },
+    "lr": {
+      "names": [
+        "h2h_home_win_rate",
+        "home_rolling_scored",
+        "home_goal_diff",
+        "home_specific_win_rate",
+        "is_newly_promoted_away",
+        "away_specific_win_rate",
+        "away_rolling_scored",
+        "away_goal_diff",
+        "is_newly_promoted_home",
+        "h2h_draw_rate"
+      ],
+      "scores": [
+        0.107,
+        0.0767,
+        0.0728,
+        0.0711,
+        0.0655,
+        0.0591,
+        0.0548,
+        0.0502,
+        0.0485,
+        0.047
+      ]
+    }
+  }
+}

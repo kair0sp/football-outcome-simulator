@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from django.shortcuts import render, redirect
 from django.contrib.auth.models import User
 from django.contrib.auth import login, authenticate
@@ -31,7 +32,13 @@ def home_view(request):
 
 
 def how_it_works_view(request):
-    return render(request, "main/how_it_works.html")
+    metrics_path = Path(__file__).resolve().parent / 'model_metrics.json'
+    try:
+        with open(metrics_path) as f:
+            metrics_json = json.dumps(json.load(f))
+    except FileNotFoundError:
+        metrics_json = 'null'
+    return render(request, 'main/how_it_works.html', {'metrics_json': metrics_json})
 
 
 def login_view(request):

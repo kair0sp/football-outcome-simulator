@@ -1,9 +1,237 @@
 {% extends "main/base.html" %}
+{% load static %}
 
-{% block title %}Home{% endblock %}
+{% block title %}How it Works{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'main/css/how_it_works.css' %}">
+{% endblock %}
 
 {% block content %}
-<main class="page">
+<div class="hiw-container" id="hiw-container" data-metrics="{{ metrics_json }}">
+
   <h1>How it Works</h1>
-</main>
+  <p class="page-subtitle">An overview of the modelling pipeline and a summary of prediction accuracy.</p>
+
+  <div class="hiw-tabs">
+    <button class="hiw-tab active" data-tab="methodology">Methodology</button>
+    <button class="hiw-tab" data-tab="performance">Model Performance</button>
+  </div>
+
+  <!-- METHODOLOGY -->
+  <div class="hiw-panel active" id="hiw-panel-methodology">
+
+    <div class="hiw-pipeline">
+      <div class="hiw-pipeline-step">
+        <div class="hiw-pipeline-step-label">Step 1</div>
+        <div class="hiw-pipeline-step-name">Data Collection</div>
+      </div>
+      <span class="hiw-pipeline-arrow">&#8594;</span>
+      <div class="hiw-pipeline-step">
+        <div class="hiw-pipeline-step-label">Step 2</div>
+        <div class="hiw-pipeline-step-name">Feature Engineering</div>
+      </div>
+      <span class="hiw-pipeline-arrow">&#8594;</span>
+      <div class="hiw-pipeline-step">
+        <div class="hiw-pipeline-step-label">Step 3</div>
+        <div class="hiw-pipeline-step-name">Dixon-Coles Model</div>
+      </div>
+      <span class="hiw-pipeline-arrow">&#8594;</span>
+      <div class="hiw-pipeline-step">
+        <div class="hiw-pipeline-step-label">Step 4</div>
+        <div class="hiw-pipeline-step-name">ML Layer</div>
+      </div>
+      <span class="hiw-pipeline-arrow">&#8594;</span>
+      <div class="hiw-pipeline-step">
+        <div class="hiw-pipeline-step-label">Step 5</div>
+        <div class="hiw-pipeline-step-name">Ensemble</div>
+      </div>
+    </div>
+
+    <div class="hiw-section">
+      <h2 class="hiw-section-title">Data Collection</h2>
+      <p>
+        Match data spanning 30 Premier League seasons (1995/96 to 2024/25) was sourced from
+        football-data.co.uk, comprising over 11,400 fixtures. Each record includes the final score,
+        both teams, the matchweek, and the match date. For the most recent three seasons, closing
+        bookmaker odds are available and are used as an external benchmark when evaluating prediction accuracy.
+      </p>
+      <p>
+        All data is stored in a MySQL database and loaded into the modelling pipeline via Django's ORM.
+        Fixture data is partitioned by season to allow matchweek-by-matchweek simulation from any
+        point in a given campaign.
+      </p>
+    </div>
+
+    <div class="hiw-section">
+      <h2 class="hiw-section-title">Feature Engineering</h2>
+      <p>
+        27 features are constructed for each fixture, covering five-game rolling form,
+        venue-specific win rates, head-to-head records, season context, newly promoted team flags,
+        momentum streaks, and 14 hardcoded rivalry pairs. All features use a <code>.shift(1)</code>
+        operation on historical match records to prevent data leakage.
+      </p>
+      <p>
+        Teams entering the dataset for the first time receive league-average fallback values for
+        rolling features. This is documented as a known limitation: the matchweek 2 convergence
+        warning observed for newly promoted sides is an expected artefact of insufficient history
+        rather than a modelling error.
+      </p>
+    </div>
+
+    <div class="hiw-section">
+      <h2 class="hiw-section-title">Dixon-Coles Statistical Model</h2>
+      <p>
+        The foundation of the simulation engine is a Dixon-Coles model, which estimates attack and
+        defence parameters for each team via two-stage maximum likelihood estimation. A Maher (1982)
+        warm-start initialises the parameter vector, which is then refined using L-BFGS-B optimisation.
+        The &#964; (tau) correction adjusts joint probabilities for low-scoring scorelines (0-0, 1-0,
+        0-1, 1-1), correcting for a known underestimation of draws in the independent Poisson model.
+      </p>
+      <p>
+        Exponential time decay weights recent matches more heavily, with a half-life of 1,095 days
+        (three years), yielding a decay parameter &#958; of 0.000633. Parameters are computed
+        dynamically as a series of matchweek-by-matchweek snapshots using a two-season rolling
+        window, allowing the model to reflect current team strength at any point in a season.
+        At simulation time, the attack and defence parameters are used to construct an 11&#215;11
+        scoreline probability matrix from which match outcomes are sampled.
+      </p>
+    </div>
+
+    <div class="hiw-section">
+      <h2 class="hiw-section-title">Machine Learning Layer</h2>
+      <p>
+        A logistic regression classifier and a random forest classifier are trained on the engineered
+        feature set using a chronological split: seasons up to and including 2018/19 form the training
+        set, with 2019/20 onwards held out for evaluation. Both models use balanced class weights to
+        address the natural class imbalance between home wins, draws, and away wins.
+      </p>
+      <p>
+        The two models have complementary profiles. Random forest achieves higher overall accuracy
+        (~50.1%) but exhibits near-total draw blindness (F1 &asymp; 0.08), consistently
+        misclassifying draws as home or away wins. Logistic regression trades some overall accuracy
+        (~47.9%) for substantially better draw recall (F1 &asymp; 0.22), making it a more
+        defensible model for probabilistic prediction. This complementary behaviour justifies
+        including both in the ensemble rather than selecting one.
+      </p>
+    </div>
+
+    <div class="hiw-section">
+      <h2 class="hiw-section-title">Ensemble and Calibration</h2>
+      <p>
+        At match simulation level, Dixon-Coles probabilities are combined with both ML models through
+        a draw-focused disagreement detection mechanism. When the Dixon-Coles draw probability exceeds
+        an empirically tuned threshold of 0.13 and the ML models broadly agree on a non-draw outcome,
+        a calibrated boost of 0.25 is applied to the draw probability and the remaining mass is
+        redistributed proportionally. This corrects a systematic underestimation of draws in the
+        Dixon-Coles component.
+      </p>
+      <p>
+        Calibration is applied at match level only. Testing showed that applying calibration at season
+        simulation level causes draw inflation and points compression for top teams across a full 380-fixture
+        campaign. The raw Dixon-Coles model is used for season simulation to preserve distributional fidelity.
+      </p>
+    </div>
+
+  </div>
+
+  <!-- MODEL PERFORMANCE -->
+  <div class="hiw-panel" id="hiw-panel-performance">
+
+    <div id="hiw-no-data" class="hiw-no-data" style="display:none">
+      Model metrics have not been generated yet. Run <code>python manage.py generate_model_metrics</code> to compute them.
+    </div>
+
+    <div id="hiw-dashboard">
+
+      <!-- summary cards -->
+      <div class="hiw-cards">
+        <div class="hiw-card">
+          <span class="hiw-card-label">LR Accuracy</span>
+          <span class="hiw-card-value" id="hiw-lr-acc">-</span>
+          <span class="hiw-card-sub">Logistic Regression</span>
+        </div>
+        <div class="hiw-card">
+          <span class="hiw-card-label">RF Accuracy</span>
+          <span class="hiw-card-value" id="hiw-rf-acc">-</span>
+          <span class="hiw-card-sub">Random Forest</span>
+        </div>
+        <div class="hiw-card">
+          <span class="hiw-card-label">LR RPS</span>
+          <span class="hiw-card-value" id="hiw-lr-rps">-</span>
+          <span class="hiw-card-sub">Full test set</span>
+        </div>
+        <div class="hiw-card">
+          <span class="hiw-card-label">RF RPS</span>
+          <span class="hiw-card-value" id="hiw-rf-rps">-</span>
+          <span class="hiw-card-sub">Full test set</span>
+        </div>
+      </div>
+
+      <!-- rps comparison -->
+      <div class="hiw-chart-block">
+        <h2 class="hiw-chart-title">RPS Comparison</h2>
+        <p class="hiw-chart-desc">
+          Ranked Probability Score measures probabilistic prediction accuracy — lower is better.
+          The bookmaker comparison is scoped to the matched odds subset (2022/23–2024/25).
+        </p>
+        <div class="hiw-chart-wrapper" style="height:260px">
+          <canvas id="hiw-rps-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- f1 scores -->
+      <div class="hiw-chart-block">
+        <h2 class="hiw-chart-title">F1 Score by Outcome Class</h2>
+        <p class="hiw-chart-desc">
+          Per-class F1 scores for Home win, Draw, and Away win. The draw column illustrates
+          RF's near-total draw blindness compared to LR's substantially higher draw recall.
+        </p>
+        <div class="hiw-chart-wrapper" style="height:260px">
+          <canvas id="hiw-f1-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- confusion matrices -->
+      <div class="hiw-cm-grid">
+        <div class="hiw-cm-block">
+          <h3 class="hiw-cm-title">Logistic Regression — Confusion Matrix</h3>
+          <div id="hiw-cm-lr"></div>
+        </div>
+        <div class="hiw-cm-block">
+          <h3 class="hiw-cm-title">Random Forest — Confusion Matrix</h3>
+          <div id="hiw-cm-rf"></div>
+        </div>
+      </div>
+
+      <!-- feature importances -->
+      <div class="hiw-chart-block">
+        <h2 class="hiw-chart-title">RF Feature Importances — Top 10</h2>
+        <p class="hiw-chart-desc">Mean decrease in impurity across all trees.</p>
+        <div class="hiw-chart-wrapper" style="height:300px">
+          <canvas id="hiw-fi-rf-chart"></canvas>
+        </div>
+      </div>
+
+      <div class="hiw-chart-block">
+        <h2 class="hiw-chart-title">LR Feature Importances — Top 10</h2>
+        <p class="hiw-chart-desc">Mean absolute coefficient magnitude across outcome classes.</p>
+        <div class="hiw-chart-wrapper" style="height:300px">
+          <canvas id="hiw-fi-lr-chart"></canvas>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block footer %}
+  {% include "main/partials/footer.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="{% static 'main/js/how_it_works.js' %}"></script>
 {% endblock %}

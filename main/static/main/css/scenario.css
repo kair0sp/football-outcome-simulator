@@ -350,7 +350,7 @@
   border-collapse: collapse;
 }
 
-.league-table tbody tr:nth-child(even) td {
+.league-table:not(.qual-table) tbody tr:nth-child(even) td {
   background: rgba(11, 31, 69, 0.03);
 }
 
