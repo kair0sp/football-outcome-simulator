@@ -137,108 +137,6 @@ def _sort_teams(teams, pts, gf, ga):
 # --- PROBABILITY EXPLORER ---
 
 
-# runs n seasons and collects per-team raw data for the probability explorer
-def _run_batch(teams, season_fixtures, fixture_distributions, n, points_deductions=None, seed_standings=None):
-    raw = {
-        t: {
-            'positions':     [],
-            'goals_for':     [],
-            'goals_against': [],
-            'points':        [],
-            'results':       [],
-        }
-        for t in teams
-    }
-
-    for _ in range(n):
-        # uses real league standings from the matchweek the user chooses
-        pts, gf, ga, _, _, _ = _init_standings(teams, seed_standings)
-        result_seq = {t: [] for t in teams}
-
-        _apply_points_deductions(pts, points_deductions)
-
-        for fixture in season_fixtures:
-            ht  = fixture['home_team']
-            at  = fixture['away_team']
-            mw  = fixture['matchweek']
-            key = (mw, ht, at)
-            probs, coords = fixture_distributions[key]
-            hg, ag = _sample_scoreline(probs, coords)
-
-            gf[ht] += hg
-            ga[ht] += ag
-            gf[at] += ag
-            ga[at] += hg
-
-            if hg > ag:
-                pts[ht] += 3
-                result_seq[ht].append('W')
-                result_seq[at].append('L')
-            elif hg == ag:
-                pts[ht] += 1
-                pts[at] += 1
-                result_seq[ht].append('D')
-                result_seq[at].append('D')
-            else:
-                pts[at] += 3
-                result_seq[at].append('W')
-                result_seq[ht].append('L')
-
-        sorted_table = _sort_teams(teams, pts, gf, ga)
-
-        positions = {t: pos + 1 for pos, t in enumerate(sorted_table)}
-
-        for t in teams:
-            raw[t]['positions'].append(positions[t])
-            raw[t]['goals_for'].append(gf[t])
-            raw[t]['goals_against'].append(ga[t])
-            raw[t]['points'].append(pts[t])
-            raw[t]['results'].append(result_seq[t])
-
-    return raw
-
-
-# evaluates the condition against a batch of raw data and adds hits to the running counts
-def _accumulate_counts(counts, batch_raw, teams, scenario_type, scenario_params):
-    for t in teams:
-        if scenario_type == 'position':
-            pos_min = scenario_params['position_min']
-            pos_max = scenario_params['position_max']
-            counts[t] += sum(
-                1 for pos in batch_raw[t]['positions']
-                if pos_min <= pos <= pos_max
-            )
-
-        elif scenario_type == 'goals':
-            goal_type  = scenario_params['goal_type']
-            operator   = scenario_params['operator']
-            threshold  = scenario_params['threshold']
-            threshold2 = scenario_params.get('threshold2')
-            data_key   = 'goals_for' if goal_type == 'scored' else 'goals_against'
-            counts[t] += sum(
-                1 for v in batch_raw[t][data_key]
-                if _check_numeric_condition(v, operator, threshold, threshold2)
-            )
-
-        elif scenario_type == 'points':
-            operator   = scenario_params['operator']
-            threshold  = scenario_params['threshold']
-            threshold2 = scenario_params.get('threshold2')
-            counts[t] += sum(
-                1 for v in batch_raw[t]['points']
-                if _check_numeric_condition(v, operator, threshold, threshold2)
-            )
-
-        elif scenario_type == 'streak':
-            streak_type   = scenario_params['streak_type']
-            streak_length = scenario_params['streak_length']
-            streak_char   = STREAK_CHARS[streak_type]
-            counts[t] += sum(
-                1 for results in batch_raw[t]['results']
-                if _has_streak(results, streak_char, streak_length)
-            )
-
-
 # converts running counts into a sorted results table with percentages
 def _build_result_table(teams, counts, completed):
     rows = [
@@ -290,15 +188,81 @@ def validate_scenario_params(scenario_type, scenario_params):
 def stream_scenario(season_fixtures, snapshots, n_simulations, scenario_type, scenario_params, points_deductions=None, seed_standings=None):
     validate_scenario_params(scenario_type, scenario_params)
 
-    teams, fixture_distributions = _prepare_simulation(season_fixtures, snapshots)
-    counts     = {t: 0 for t in teams}
-    completed  = 0
-    batch_size = max(100, n_simulations // 25)
+    teams, ordered_fixtures, cum_prob_matrix, matchweeks, _ = \
+        _prepare_vectorised_fixtures(season_fixtures, snapshots)
+
+    n_fixtures  = len(ordered_fixtures)
+    counts      = {t: 0 for t in teams}
+    completed   = 0
+    batch_size  = max(100, n_simulations // 25)
+    is_streak   = scenario_type == 'streak'
 
     while completed < n_simulations:
         current_batch = min(batch_size, n_simulations - completed)
-        batch_raw     = _run_batch(teams, season_fixtures, fixture_distributions, current_batch, points_deductions, seed_standings)
-        _accumulate_counts(counts, batch_raw, teams, scenario_type, scenario_params)
+
+        for _ in range(current_batch):
+            # vectorised sampling of all 380 fixtures
+            u          = np.random.random(n_fixtures)
+            indices    = (cum_prob_matrix >= u[:, np.newaxis]).argmax(axis=1)
+            home_goals = _COORDS_ARRAY[indices, 0]
+            away_goals = _COORDS_ARRAY[indices, 1]
+
+            pts, gf, ga, _, _, _ = _init_standings(teams, seed_standings)
+            _apply_points_deductions(pts, points_deductions)
+
+            # only build result sequences when the scenario requires it
+            result_seq = {t: [] for t in teams} if is_streak else None
+
+            for i, fixture in enumerate(ordered_fixtures):
+                ht = fixture['home_team']
+                at = fixture['away_team']
+                hg = int(home_goals[i])
+                ag = int(away_goals[i])
+
+                gf[ht] += hg
+                ga[ht] += ag
+                gf[at] += ag
+                ga[at] += hg
+
+                if hg > ag:
+                    pts[ht] += 3
+                    if is_streak:
+                        result_seq[ht].append('W')
+                        result_seq[at].append('L')
+                elif hg == ag:
+                    pts[ht] += 1
+                    pts[at] += 1
+                    if is_streak:
+                        result_seq[ht].append('D')
+                        result_seq[at].append('D')
+                else:
+                    pts[at] += 3
+                    if is_streak:
+                        result_seq[at].append('W')
+                        result_seq[ht].append('L')
+
+            sorted_table = _sort_teams(teams, pts, gf, ga)
+            positions    = {t: pos + 1 for pos, t in enumerate(sorted_table)}
+
+            # accumulate counts inline - no intermediate raw data stored
+            for t in teams:
+                if scenario_type == 'position':
+                    pos_min = scenario_params['position_min']
+                    pos_max = scenario_params['position_max']
+                    if pos_min <= positions[t] <= pos_max:
+                        counts[t] += 1
+                elif scenario_type == 'goals':
+                    val = gf[t] if scenario_params['goal_type'] == 'scored' else ga[t]
+                    if _check_numeric_condition(val, scenario_params['operator'], scenario_params['threshold'], scenario_params.get('threshold2')):
+                        counts[t] += 1
+                elif scenario_type == 'points':
+                    if _check_numeric_condition(pts[t], scenario_params['operator'], scenario_params['threshold'], scenario_params.get('threshold2')):
+                        counts[t] += 1
+                elif is_streak:
+                    streak_char = STREAK_CHARS[scenario_params['streak_type']]
+                    if _has_streak(result_seq[t], streak_char, scenario_params['streak_length']):
+                        counts[t] += 1
+
         completed    += current_batch
         partial_table = _build_result_table(teams, counts, completed)
         yield completed, partial_table

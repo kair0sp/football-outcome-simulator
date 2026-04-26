@@ -44,6 +44,20 @@
     // tracks the active sse connection so it can be closed if the user reruns before the previous run finishes
     var activeSource = null
 
+    var activeSource = null
+
+    var latestTableData = null
+    var rafPending = false
+
+    function scheduleTableUpdate(tableData) {
+      latestTableData = tableData
+      if (rafPending) return
+      rafPending = true
+      requestAnimationFrame(function () {
+        updateTable(latestTableData)
+        rafPending = false
+      })
+    }
 
     // shows only the condition fields relevant to the currently selected scenario type
     function updateScenarioFields() {
@@ -301,7 +315,7 @@
         statusMsg.textContent        = 'Simulating...'
         simCounter.textContent       = 'Simulation ' + data.completed.toLocaleString() + ' / ' + data.total.toLocaleString()
         resultsSection.style.display = ''
-        updateTable(data.table)
+        scheduleTableUpdate(data.table)
       })
 
       // complete event is sent after the final batch, fills the bar to 100% and closes the connection
