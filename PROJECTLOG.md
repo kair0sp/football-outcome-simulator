@@ -53,10 +53,13 @@ Please regularly update this file to record your project progress. You should be
 
 
 ## Weeks 13-14 (6/4 - 19/4)
-
--
+- Implemented probability explorer, scenario explorer, match simulation and season simulation pages.
 
 
 ## Weeks 15-16 (20/4 - 27/4)
 
-- 
+- Carried out unit, intergration, functional and edge case handling tests
+- Polished UI, added badges to teams, changed from a dark navy theme to a light theme
+- Implemented how it works page
+- Removed account, privacy, faq and contact pages
+- Optimised probability scenario simulation through verctorisation
