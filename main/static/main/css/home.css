@@ -158,10 +158,12 @@
 .feature-image {
   width: 100%;
   height: 170px;
-  background: var(--surface);
+  object-fit: cover;
+  display: block;
   border: 1px solid var(--border);
   border-radius: 12px;
   margin-bottom: 16px;
+  object-position: center top;
 }
 
 .feature-name {
