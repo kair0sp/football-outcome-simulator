@@ -153,7 +153,7 @@ def get_feature_importances(rf_model):
 def get_lr_feature_importances(lr_model, scaler):
     feature_cols = get_feature_columns()
 
-    # coef_ is shape (3, 27) 3 columns for H,D,A and 27 rows for 27 features
+    # coef_ is shape (3, 34) 3 columns for H,D,A and 34 rows for 34 features
     # takes absolute values and average across classes for a single score per feature
     importances = np.mean(np.abs(lr_model.coef_), axis=0)
 
