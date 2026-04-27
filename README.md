@@ -94,17 +94,17 @@ pip install -r requirements.txt
 
 Create a `.env` file in the project root:
 
-```
+
+### 5. Create the database
+
+In MySQL:
+
 DB_NAME=football_sim_app
 DB_USER=your-mysql-username
 DB_PASSWORD=your-mysql-password
 DB_HOST=localhost
 DB_PORT=3306
-```
 
-### 5. Create the database
-
-In MySQL:
 
 ```sql
 CREATE DATABASE pl_simulator CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -118,7 +118,7 @@ python manage.py migrate
 
 ### 7. Load match data
 
-Place CSV files in the `pl_scores/` folder. Files must follow the naming format `pl_YYYY-YY_scores.csv` (e.g. `pl_2024-25_scores.csv`). Source: [football-data.co.uk](https://www.football-data.co.uk), seasons 1995/96 to 2024/25.
+Place CSV files in the `pl_scores/` folder. Files must follow the naming format `pl_XXXX-XX_scores.csv` (e.g. `pl_2024-25_scores.csv`). Source: [football-data.co.uk](https://www.football-data.co.uk), seasons 1995/96 to 2024/25.
 
 ```bash
 python manage.py import_pl_scores --path pl_scores
