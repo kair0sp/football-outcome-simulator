@@ -68,8 +68,8 @@ dissertation/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/YOUR_REPO.git
-cd YOUR_REPO
+git clone https://github.com/kair0sp/football-outcome-simulator.git
+cd football-outcome-simulator
 ```
 
 ### 2. Create and activate a virtual environment
@@ -117,9 +117,10 @@ CREATE DATABASE football_sim_app CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_c
 python manage.py migrate
 ```
 
-### 7. Load match data
+### 7. Load match data (commands to reimport if needed below)
 
-Place CSV files in the `pl_scores/` folder. Files must follow the naming format `pl_XXXX-XX_scores.csv` (e.g. `pl_2024-25_scores.csv`). Source: [football-data.co.uk](https://www.football-data.co.uk), seasons 1995/96 to 2024/25.
+CSV files for all seasons (1995/96 to 2024/25) are included in the `pl_scores/` folder.
+
 
 ```bash
 python manage.py import_pl_scores --path pl_scores
@@ -127,14 +128,6 @@ python manage.py import_pl_dates
 ```
 
 Optional flags for `import_pl_scores`: `--replace` to overwrite existing season data, `--dry-run` to test without writing to the database.
-
-### 8. Generate model metrics
-
-The snapshot and feature caches are included in the repository. Only the model metrics file must be generated:
-
-```bash
-python manage.py generate_model_metrics   # evaluation metrics for the how it works page
-```
 
 ---
 
