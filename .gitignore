@@ -3,4 +3,3 @@ __pycache__/
 venv/
 .env
 db.sqlite3
-football_sim_app
