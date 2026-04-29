@@ -53,8 +53,8 @@ dissertation/
 │   ├── settings.py
 │   └── urls.py
 ├── pl_scores/                     # csv files (add before importing, not in repository)
-├── feature_cache/                 # generated cache (not in repository)
-├── snapshot_cache/                # generated cache (not in repository)
+├── feature_cache/                 # pre-computed ml feature rows
+├── snapshot_cache/                # pre-computed dixon-coles parameter snapshots
 ├── main/model_metrics.json        # generated metrics (not in repository)
 ├── manage.py
 ├── requirements.txt
@@ -68,8 +68,8 @@ dissertation/
 ### 1. Clone the repository
 
 ```bash
-git clone https://campus.cs.le.ac.uk/gitlab/ug_project/25-26/kp422.git
-cd kp422
+git clone https://github.com/YOUR_USERNAME/YOUR_REPO.git
+cd YOUR_REPO
 ```
 
 ### 2. Create and activate a virtual environment
@@ -94,20 +94,21 @@ pip install -r requirements.txt
 
 Create a `.env` file in the project root:
 
-
-### 5. Create the database
-
-In MySQL:
-
+```
 DB_NAME=football_sim_app
 DB_USER=your-mysql-username
 DB_PASSWORD=your-mysql-password
 DB_HOST=localhost
 DB_PORT=3306
+SECRET_KEY=your-secret-key
+```
 
+### 5. Create the database
+
+In MySQL:
 
 ```sql
-CREATE DATABASE pl_simulator CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE football_sim_app CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
 ### 6. Run migrations
@@ -127,17 +128,13 @@ python manage.py import_pl_dates
 
 Optional flags for `import_pl_scores`: `--replace` to overwrite existing season data, `--dry-run` to test without writing to the database.
 
-### 8. Generate caches
+### 8. Generate model metrics
 
-Run in order. These are one-time operations — outputs are saved to disk and loaded on subsequent server starts.
+The snapshot and feature caches are included in the repository. Only the model metrics file must be generated:
 
 ```bash
-python manage.py generate_snapshot_cache  # dixon-coles snapshots (2003/04 to 2024/25)
-python manage.py generate_feature_cache   # ml feature rows for all fixtures
 python manage.py generate_model_metrics   # evaluation metrics for the how it works page
 ```
-
-Cache generation takes several minutes. The snapshot cache is the most expensive step.
 
 ---
 
@@ -153,38 +150,37 @@ Open `http://127.0.0.1:8000` in a browser and register an account to access all 
 
 ## Features
 
+Simulate Match — Simulate any fixture using the ensemble model. View outcome probabilities, likely scorelines, head-to-head records, and the score probability matrix.
 
-Simulate Match --> Simulate any fixture using the ensemble model. View outcome probabilities, likely scorelines, head-to-head records, and the score probability matrix.
+Simulate Season — Run up to one million Monte Carlo season simulations. View title, top 4, European, and relegation probabilities, a position matrix, and points distributions. Supports points deductions and mid-season starts.
 
-Simulate Season --> Run up to one million Monte Carlo season simulations. View title, top 4, European, and relegation probabilities, a position matrix, and points distributions. Supports points deductions and mid-season starts.
+Probability Explorer — Select a condition and see how often each club satisfies it across all simulations.
 
-Probability Explorer --> Select a condition and see how often each club satisfies it across all simulations.
+Scenario Explorer — Find the first simulated season where a condition occurs and inspect the full standings and results.
 
-Scenario Explorer --> Find the first simulated season where a condition occurs and inspect the full standings and results.
-
-How It Works --> Modelling pipeline overview and evaluation results, including RPS against bookmaker baselines and ML performance metrics.
+How It Works — Modelling pipeline overview and evaluation results, including RPS against bookmaker baselines and ML performance metrics.
 
 ---
 
 ## Dependencies
 
-
-- Django --> web framework
-- mysqlclient --> mysql connector
-- scipy --> l-bfgs-b optimisation
-- scikit-learn --> logistic regression and random forest
-- numpy --> numerical computation
-- pandas --> data loading and manipulation
-- matplotlib --> evaluation plots
-- adjustText --> label placement in charts
-- joblib --> model serialisation
-- pillow --> image handling
-- python-dotenv --> environment variable loading
+- Django — web framework
+- mysqlclient — mysql connector
+- scipy — l-bfgs-b optimisation
+- scikit-learn — logistic regression and random forest
+- numpy — numerical computation
+- pandas — data loading and manipulation
+- matplotlib — evaluation plots
+- adjustText — label placement in charts
+- joblib — model serialisation
+- pillow — image handling
+- python-dotenv — environment variable loading
 
 ---
 
 ## Notes
 
-- `feature_cache/`, `snapshot_cache/`, and `main/model_metrics.json` are not in the repository and must be generated locally after loading data.
+- `main/model_metrics.json` is included the repository.
+- `feature_cache/` and `snapshot_cache/` are included in the repository as pre-computed pickle files to avoid lengthy cache generation at setup.
 - The dynamic model starts from 2003/04 (`DYNAMIC_MODEL_MIN_SEASON = 2003`).
 - The calibrated ensemble is applied to single match simulation only. Season simulation uses raw Dixon-Coles to prevent draw inflation — this is a deliberate architectural decision documented in the dissertation.
